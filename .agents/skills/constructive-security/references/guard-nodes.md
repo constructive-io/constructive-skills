@@ -24,7 +24,7 @@ Execution order: **RLS (Authz) → Guard* → DML → LimitTrackUsage → EventT
 
 ### Blueprint Examples
 
-#### Basic — guard all mutations
+#### Basic — guard updates and deletes
 
 ```jsonc
 {
@@ -35,10 +35,10 @@ Execution order: **RLS (Authz) → Guard* → DML → LimitTrackUsage → EventT
       { "name": "status", "type": { "name": "text" } }
     ],
     "nodes": [
-      "DataId", "DataTimestamps",
+      "DataId", "DataTimestamps", "DataDirectOwner",
       { "$type": "GuardStepUp" }
     ],
-    "policies": [{ "$type": "AuthzDirectOwner", "data": { "owner_field": "owner_id" } }]
+    "policies": [{ "$type": "AuthzDirectOwner", "privileges": ["select", "insert", "update", "delete"], "data": { "entity_field": "owner_id" } }]
   }]
 }
 ```

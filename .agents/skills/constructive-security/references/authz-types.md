@@ -1,8 +1,8 @@
 # Constructive Authz Policy Types (Authz*) — Detailed Reference
 
-Complete documentation for the 25 Authz nodes exported by the canonical Constructive DB registry, plus the platform-applied `AuthzHumanOnly` guard. `AuthzComposite` composes registry nodes, while `AuthzColumnSecurity` generates write triggers instead of stored RLS policies.
+Complete documentation for the 27 Authz nodes that the `node-type-registry` package exports. `AuthzComposite` composes registry nodes, while `AuthzColumnSecurity` generates write triggers instead of stored RLS policies. For one plain sentence per node and its parameters, see [authz-node-reference.md](./authz-node-reference.md).
 
-> **Source of truth:** use `packages/node-type-registry/src/authz/index.ts` and the registry's `allNodeTypes` assembly in `constructive-db`. The generated blueprint union currently contains 24 of the 25 registry Authz nodes and omits `AuthzColumnSecurity`; do not infer that the node is unavailable or hand-edit generated output. Regenerate it through the backend codegen workflow only when backend work is explicitly in scope.
+> **Source of truth:** the `allNodeTypes` export of the `node-type-registry` package. Do not hand-edit generated blueprint types; they are regenerated from the registry.
 
 Each mechanism is described as:
 - **Intent**: what it's for
@@ -491,6 +491,7 @@ Required keys are `owned_table_key`, `owned_table_ref_key`, and `this_object_key
 {
   "shares_schema": "public",
   "shares_table": "path_shares",
+  "files_schema": "public",
   "files_table": "files",
   "capability_field": "can_read"
 }
@@ -498,10 +499,10 @@ Required keys are `owned_table_key`, `owned_table_ref_key`, and `this_object_key
 
 Required keys:
 - Identify the path-shares table with `shares_schema` + `shares_table`, or with `shares_table_id`.
+- Identify the files table with `files_schema` + `files_table`, or with `files_table_id`.
 - `capability_field` — boolean column on path_shares granting the required capability (e.g. `can_read`, `can_write`).
 
 Optional keys:
-- Identify the files table with `files_schema` + `files_table`, or with `files_table_id`, when qualified outer-row references are needed.
 - `bucket_field` — column on the files table referencing the bucket (default `"bucket_id"`).
 - `path_field` — ltree column on the files table representing the file path (default `"path"`).
 
@@ -523,14 +524,12 @@ Optional keys:
 
 **Config (typical):**
 ```json
-{ "entity_field": "entity_id" }
+{ "entity_field": "entity_id", "entity_type": "org" }
 ```
 
 Required keys:
 - `entity_field` — column referencing the entity (e.g. `entity_id`, `org_id`)
-
-Optional keys:
-- `membership_type` — scope: `2` = org, `3`+ = dynamic entity types. Must be >= 2 (entity-scoped).
+- The scope, as one of: `entity_type` (the entity type's prefix, e.g. `"org"`), `membership_type` (`2` = org, `3`+ = dynamic entity types; must be >= 2), or `sprt_schema` + `sprt_table`.
 
 **Semantics:** Checks `actor_id` + `is_read_only IS NOT TRUE` on the SPRT. Members with `is_read_only = true` on their membership are denied writes.
 
@@ -541,7 +540,7 @@ Optional keys:
 **Typical pattern:**
 ```
 Policy 1 (permissive):  AuthzEntityMembership { entity_field: "org_id", membership_type: 2 }
-Policy 2 (restrictive): AuthzNotReadOnly { entity_field: "org_id" }
+Policy 2 (restrictive): AuthzNotReadOnly { entity_field: "org_id", membership_type: 2 }
 
 Effective: org members can read; org members with is_read_only=true cannot insert/update/delete
 ```
@@ -587,7 +586,7 @@ Effective: org members can read; only system sessions (triggers/jobs) can write
 
 > **Guard-style, human-only.** Blocks principals (agents / API keys) from a sensitive mutation so that only the owning human can perform it. This is the counterpart to `AuthzSystemOnly`: `AuthzHumanOnly` blocks non-human principals, `AuthzSystemOnly` blocks everyone who is not the platform.
 >
-> **Note:** `AuthzHumanOnly` is outside the `node_type_registry` and cannot be selected in a blueprint. The platform applies it as an inline guard inside SECURITY DEFINER credential/principal mutations. For the SQL-level details see the `constructive-db-principals` and `constructive-db-security` skills.
+> **Note:** the platform also applies `AuthzHumanOnly` as a guard on its own credential and principal operations.
 
 **Intent:** Only a human session (not a delegated principal) may call the operation.
 
@@ -777,14 +776,14 @@ Rule-specific keys:
 
 `AuthzComposite` lets you build a boolean expression tree (AND/OR/NOT) over Constructive Authz nodes.
 
-The `data` for an `AuthzComposite` is a boolean expression tree the system recursively evaluates. You can write it with user-friendly `AND`, `OR`, and `NOT` keywords, or with a raw `BoolExpr` AST node when you need to build the tree programmatically.
+The `data` for an `AuthzComposite` is a boolean expression tree the system recursively evaluates. You write it with `AND`, `OR`, and `NOT`. The platform stores its own policies as `BoolExpr` nodes, which a rule you write does not use.
 
 **Single leaf node wrap** — delegates to one Authz* node:
 ```json
 {
   "AuthzEntityMembership": {
     "entity_field": "owner_id",
-    "membership_type": "Organization Member"
+    "entity_type": "org"
   }
 }
 ```
@@ -806,7 +805,7 @@ The `data` for an `AuthzComposite` is a boolean expression tree the system recur
     {
       "AuthzEntityMembership": {
         "entity_field": "owner_id",
-        "membership_type": "Organization Member"
+        "entity_type": "org"
       }
     },
     {
@@ -823,19 +822,6 @@ The `data` for an `AuthzComposite` is a boolean expression tree the system recur
 {
   "NOT": {
     "AuthzSystemOnly": {}
-  }
-}
-```
-
-**Raw `BoolExpr` AST** (equivalent):
-```json
-{
-  "BoolExpr": {
-    "boolop": "AND_EXPR",
-    "args": [
-      { "AuthzTemporal": { "valid_from_field": "publish_at" } },
-      { "AuthzDirectOwner": { "entity_field": "owner_id" } }
-    ]
   }
 }
 ```

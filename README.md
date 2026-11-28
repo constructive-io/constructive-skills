@@ -33,7 +33,7 @@ Skills are organized into 34 focused skills. Every skill has a `SKILL.md`, with 
 | `constructive-blueprints` | Declarative schema definition — blueprints, node type registry, presets |
 | `constructive-auth` | Identity, login, sessions, MFA, devices, auth settings |
 | `constructive-principals` | Scoped identities for API keys, agents, and service accounts |
-| `constructive-security` | Authorization — 25 registry Authz nodes, platform-applied `AuthzHumanOnly`, RLS, grants, and storage policies. |
+| `constructive-security` | Authorization — the registry Authz nodes (`AuthzHumanOnly` among them), RLS, grants, and storage policies. |
 | `constructive-access-control` | Roles, capabilities, profiles, grants, memberships, and hierarchy |
 | `constructive-entities` | Multi-tenancy — entity types, memberships, invites, entity-scoped storage |
 | `constructive-data-modeling` | Tables, fields, relations, constraints, indexes, database provisioning |

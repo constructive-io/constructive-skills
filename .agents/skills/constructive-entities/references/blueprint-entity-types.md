@@ -18,15 +18,13 @@ Each entry either **creates** a new entity type or **extends** an existing one:
       "prefix": "channel",
       "description": "Membership to a channel.",
       "parent_entity": "org",
-      "table_name": null,
       "is_visible": true,
       "has_limits": false,
       "has_profiles": false,
       "has_levels": false,
       "has_invites": false,
       "has_invite_achievements": false,
-      "skip_entity_policies": false,
-      "table_provision": null
+      "skip_entity_policies": false
     }
   ],
   "tables": [ ... ],
@@ -115,7 +113,7 @@ Each entry in a table's `policies` array is a policy object:
 |---|---|---|---|---|
 | `$type` | string | **Yes** | — | Authz* node type name |
 | `privileges` | string[] | **Yes** | — | Privileges to apply |
-| `data` | object | No | *(auto-derived)* | Policy data. When omitted, auto-populated with storage-specific defaults based on `$type` and membership_type |
+| `data` | object | When the type needs it | — | Policy data, as its `$type` needs it. Nothing fills it in: a policy of a type with required data (`AuthzEntityMembership`, `AuthzMemberOwner`) must carry it |
 | `policy_name` | string | No | *(auto-derived)* | Custom suffix for the generated policy name |
 
 ### Typical provisions combinations
@@ -125,7 +123,8 @@ Each entry in a table's `policies` array is a policy object:
 "provisions": {
   "files": {
     "policies": [
-      { "$type": "AuthzEntityMembership", "privileges": ["select", "insert", "update", "delete"] },
+      { "$type": "AuthzEntityMembership", "privileges": ["select", "insert", "update", "delete"],
+        "data": { "entity_field": "owner_id", "entity_type": "data_room" } },
       { "$type": "AuthzPublishable", "privileges": ["select"] }
     ]
   }
@@ -135,22 +134,24 @@ Each entry in a table's `policies` array is a policy object:
 "provisions": {
   "files": {
     "policies": [
-      { "$type": "AuthzEntityMembership", "privileges": ["select", "insert"] },
+      { "$type": "AuthzEntityMembership", "privileges": ["select", "insert"],
+        "data": { "entity_field": "owner_id", "entity_type": "data_room" } },
       { "$type": "AuthzMemberOwner", "privileges": ["update", "delete"],
         "data": { "owner_field": "actor_id", "entity_field": "owner_id", "entity_type": "data_room" } }
     ]
   },
   "buckets": {
     "policies": [
-      { "$type": "AuthzEntityMembership", "privileges": ["select", "insert", "update", "delete"] }
+      { "$type": "AuthzEntityMembership", "privileges": ["select", "insert", "update", "delete"],
+        "data": { "entity_field": "owner_id", "entity_type": "data_room" } }
     ]
-  },
+  }
 }
 
 // Add search to files without overriding default policies
 "provisions": {
   "files": {
-    "nodes": [{ "$type": "SearchBm25", "data": { "language": "english" } }]
+    "nodes": [{ "$type": "SearchBm25", "data": { "field_name": "filename", "text_config": "english" } }]
   }
 }
 ```
@@ -324,7 +325,7 @@ The `namespaces` field provisions a `namespace_module` for the entity type — K
       "name": "Data Room",
       "prefix": "data_room",
       "parent_entity": "org",
-      "namespaces": true
+      "namespaces": [{}]
     }
   ]
 }
@@ -416,7 +417,7 @@ If `is_visible: false`, the `parent_member` SELECT default is omitted and siblin
       "$type": "AuthzEntityMembership",
       "data": { "entity_field": "id", "entity_type": "channel" },
       "privileges": ["select"],
-      "name": "self_member"
+      "policy_name": "self_member"
     }
   ]
 }
@@ -457,13 +458,13 @@ If `is_visible: false`, the `parent_member` SELECT default is omitted and siblin
         "$type": "AuthzEntityMembership",
         "data": { "entity_field": "id", "entity_type": "data_room" },
         "privileges": ["select", "update", "delete"],
-        "name": "self_member"
+        "policy_name": "self_member"
       },
       {
         "$type": "AuthzEntityMembership",
         "data": { "entity_field": "owner_id", "entity_type": "org" },
         "privileges": ["insert"],
-        "name": "org_insert"
+        "policy_name": "org_insert"
       }
     ]
   }
@@ -568,6 +569,7 @@ const template = await db.blueprintTemplate.create({
           source_table: 'messages',
           target_table: 'channels',
           field_name: 'channel_id',
+          delete_action: 'c',
           is_required: true,
         },
       ],
@@ -668,7 +670,8 @@ A common pattern: provision entity types in Phase 0, then create domain tables i
       "nodes": [
         "DataId",
         "DataTimestamps",
-        { "$type": "DataOwnershipInEntity", "data": { "entity_field": "channel_id" } }
+        "DataDirectOwner",
+        { "$type": "DataEntityMembership", "data": { "entity_field_name": "channel_id" } }
       ],
       "fields": [
         { "name": "body", "type": { "name": "text" } },
@@ -690,6 +693,7 @@ A common pattern: provision entity types in Phase 0, then create domain tables i
       "source_table": "messages",
       "target_table": "channels",
       "field_name": "channel_id",
+      "delete_action": "c",
       "is_required": true
     }
   ]

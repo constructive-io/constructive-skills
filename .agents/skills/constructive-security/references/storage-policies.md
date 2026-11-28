@@ -101,7 +101,7 @@ Any `Authz*` node type from the registry can be used. The most relevant ones for
 | `AuthzAllowAll` | No restrictions (use sparingly) | — | All three |
 | `AuthzDenyAll` | Explicit `FALSE`; does not override another passing permissive policy | — | All three |
 
-See the [`constructive-security`](../../constructive-security/SKILL.md) skill for all 25 registry Authz nodes and the separately platform-applied `AuthzHumanOnly` guard. `AuthzColumnSecurity` is registry-selectable but generates a column write guard rather than a stored storage RLS policy.
+See the [`constructive-security`](../../constructive-security/SKILL.md) skill for every registry Authz node. `AuthzColumnSecurity` is registry-selectable but generates a column write guard rather than a stored storage RLS policy.
 
 ## Cross-references
 
