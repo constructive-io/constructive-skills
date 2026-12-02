@@ -6,14 +6,15 @@ The Constructive harness registers typed tools that own the entire database/sche
 
 | Purpose | Tool(s) |
 |---|---|
-| Backend reachability + host CLIs | `run_preflight` when registered; see [Preflight](#preflight) otherwise |
-| Bootstrap a database for the project | `provision_database` |
+| Backend reachability + host CLIs | No tool; see [Preflight](#preflight) |
+| Bootstrap a database for the project | `provision_database`; `replace_database` to bind a new, empty one in its place |
 | Inspect the provisioned schema on the control plane (read-only) | `describe_schema` |
-| Create entity tables (+ grants, policies, standard columns) | `provision_blueprint` |
+| Create entity tables with the rules you give them, grants and standard columns | `provision_blueprint` |
+| Inspect or replace a table's access (rule types, what each rule checks) | `describe_policy_type`, `explain_access`, `set_access` |
 | Add a relation between **existing** tables | `add_relation` |
 | Table templates | `list_templates`, `apply_template`, `create_template`, `update_template`, `delete_template` |
 | Evolve fields / drop tables | `create_field`, `update_field`, `delete_field`, `delete_table` |
-| Insert data | `add_records` |
+| Insert data | `add_records`, where the host registers it; the agent CLI does not, so rows go in through the app and its generated SDK |
 | Row-level security policies | `add_policies` |
 | Scaffold `packages/app` + generate the typed SDK | `run_codegen` |
 
@@ -25,10 +26,9 @@ Mutating tools prompt the user for confirmation through the host automatically. 
 
 ## Preflight
 
-If the host registers `run_preflight`, call it with no arguments. It probes the configured backend with a read-only GraphQL `{ __typename }` query and checks host CLIs (`pnpm` required, `psql` optional). It retries transient connection failures before reporting `down`.
+There is no preflight tool. Check `pnpm --version`, and when reachability needs checking, send one unauthenticated `{ __typename }` POST to the configured platform GraphQL API endpoint. Do not guess an endpoint or send credentials for this probe.
 
 - **When:** first turn in a Constructive project; before any backend-dependent step (`db-setup`, `provision-db`, `blueprint-schemas`, `sdk-codegen`, `frontend-scaffold`); after any unexpected backend failure; after `command not found: pnpm`.
-- **No preflight tool:** For the terminal CLI or another host without `run_preflight`, check `pnpm --version`. When reachability needs checking, send one unauthenticated `{ __typename }` POST to the configured platform GraphQL API endpoint. Do not guess an endpoint or send credentials for this probe.
 - **Backend `down`:** treat as an external outage. Mark the current backend-dependent feature `blocked` in `feature_list.json` (`evidence: "BACKEND UNREACHABLE: <URL> …"`), tell the user plainly, and continue with non-backend work (`SERVER-001`, `LIFECYCLE-001`, `BLOCKED-PROCEED-001`). Never start, restart, kill, or install backend processes, and never instruct the user to — surface the outage like the network being down. No retry timers (`THRASH-001`).
 - **Missing required CLI:** tell the user which CLI is missing and check again only after they confirm it is available. Never `npm install -g` around it.
 
@@ -65,12 +65,12 @@ Keep exactly `workspaces: ["packages/*"]` and the `packages/*` glob — downstre
 
 ## Bootstrap — `provision_database`
 
-One call creates and binds the project's database. The root `.env` binding contains `DATABASE_ID`, `DATABASE_NAME`, `OWNER_ID`, `ACCESS_TOKEN`, `PGDATABASE`, `API_ENDPOINT`, and `MODULES_ENDPOINT`. Keep the credential-bearing binding out of version control.
+One call creates and binds the project's database. The binding is `.constructive/project.json`: the database (id, name, owner), the backend it is on, and a provision request while one is pending. It names no endpoint and holds no secret, and `.constructive/.gitignore` keeps it out of version control.
 
 - Call with `database_name` = the app slug from the brief (lowercase, URL-safe; it doubles as the subdomain — `SUBDOMAIN-001`). Ownership comes from the signed-in account; there is no owner email/password parameter.
 - The tool calls `requestDatabase` on the platform API endpoint with a preset slug (default `b2b:storage`) or an explicit module list, then polls the provision ticket on the modules endpoint. The backend handles owner provisioning; the tool does not run membership or email SQL fixups. Do not rebuild this flow in scripts.
-- **Idempotency (`PROVISION-RERUN-001`):** with `.env` already bound, a live account-owned binding no-ops with a skip note; a dead binding or one owned by a different account errors and points at reprovision; an unreachable backend means retry later, never reprovision. Never delete `.env` keys by hand to force re-provisioning, and never re-run "to make sure".
-- **Reprovision flow** (dead/foreign binding, or an explicit clean-rebuild ask — warn that records do not carry over): `provision_database` with the same `database_name` + `reprovision: true` (old keys archived as comments; the old database is never deleted server-side) → `provision_blueprint` (the new database is empty) → `run_codegen`.
+- **Idempotency (`PROVISION-RERUN-001`):** with the directory already bound, a live account-owned binding no-ops with a skip note; a dead binding or one owned by a different account errors and points at `replace_database`; an unreachable backend means retry later, never replace. Never edit `.constructive/project.json` by hand to force re-provisioning, and never re-run "to make sure".
+- **Replace flow** (dead/foreign binding, or an explicit clean-rebuild ask — warn that records do not carry over): `replace_database` with the same `database_name`, which the person approves as a destructive change (the old binding is archived in the file; the old database is never deleted server-side) → `provision_blueprint` (the new database is empty) → `run_codegen`.
 
 For the typed `provision_database` path, do not scaffold a `packages/provision` package, write a `create-db.ts`, or apply the SQL-only membership/email workarounds documented for the separate script-based provisioner.
 
@@ -80,20 +80,20 @@ Goal shape: every app entity gets a table granted to `authenticated` and protect
 
 - In a templated project, collect entities from `feature_list.json` (`*-crud-ui` features carry an `entity` field) and cross-reference `BRIEF.md` for fields and relations. Without the template bundle, use the entity list, fields, and relationships from your intake notes; neither file is required. Normalize entity names to lowercase plural in either case.
 - **All related tables in a SINGLE call** so relations construct together — for a small app that is one call for the whole schema.
-- Follow the registered tool schema. Supply `table_name`, fields (bare-string types like `'text'` are fine), required/default markers, and any relations. The terminal CLI requires an explicit `policies` field per table. Supply the policy `$type` and configuration for the intended access model. The tool expands these into grants and standard nodes, then polls for construction.
+- Follow the registered tool schema. Supply `table_name`, fields (bare-string types like `'text'` are fine), required/default markers, and any relations. Give each table its `policies`, each with its `$type`, `privileges` and `data`, for the intended access model: the tool adds no rule of its own, and a table with row security and no rule lets no one in. It adds the grants, the standard nodes and the Data nodes the rules need, then polls for construction.
 - Never name a table `users` (built-in). For what each Data\*/Search\*/etc node module generates, load `constructive-blueprints` (see its `references/node-type-registry.md`).
 - An `already exists` error means the table is constructed — verify instead of re-running (`THRASH-001`). Use `verify-feature.sh blueprint-schemas` when the verification scripts are available, or `describe_schema` to inspect the live schema. Never use psql (`SQL-001`).
 - A relation that surfaces **after** tables exist: use `add_relation` (adds the FK column or junction table without recreating anything).
 
 ## Policies — `add_policies`
 
-Supported types: **AuthzDirectOwner, AuthzEntityMembership, AuthzOrgHierarchy, AuthzPublishable** — the tool auto-creates the companion Data\* columns each needs. NOT supported by the tool (route the user to the policies UI instead): AuthzDirectOwnerAny, AuthzMemberList, AuthzTemporal, AuthzComposite.
+`add_policies` adds `policies` (each a registry Authz `$type` with its `privileges` and `data`) to an existing table, and keeps the rules it has. A rule whose type reads columns that a Data node adds gets those columns when the table lacks them. `set_access` replaces every rule of a table instead. Call `describe_policy_type` for the types, and with one type for its parameters and the columns it needs, instead of relying on a list here.
 
 For choosing the right type, config shapes, and permissive/restrictive composition, load `constructive-security` (Authz\* semantics, RLS, grants) and `constructive-access-control`. Rule of thumb: entity-scoped rows want `AuthzEntityMembership` (bound to the row's entity field), not an app-level gate.
 
 ## Data — `add_records`
 
-Bulk-insert rows through the tool. Omit server-defaulted columns (`id`, timestamps, entity columns the policies derive). Never insert via SQL or hand-rolled GraphQL.
+Bulk-insert rows through the tool, where the host registers it. The agent CLI (`@agentic-kit/cli`) does not, since it has no tenant sign-in: there, rows go in through the app and its generated SDK. Omit server-defaulted columns (`id`, timestamps, entity columns the policies derive). Never insert via SQL or hand-rolled GraphQL.
 
 ## Codegen + app scaffold — `run_codegen`
 
@@ -149,7 +149,7 @@ These IDs are cited by tool block messages and the sections above; platform-wide
 | `SCHEMA-001` | No raw `CREATE SCHEMA`/`ALTER TABLE` DDL outside deploy SQL — the schema tools own DDL. |
 | `PROVISION-API-001` | Request provisioning on the platform API endpoint and poll the ticket on the modules endpoint. |
 | `SUBDOMAIN-001` | `subdomain = database_name` keeps per-DB endpoints (`auth-<db>`, `api-<db>`, `app-<db>`) deterministic; `run_codegen` derives them from `NEXT_PUBLIC_DB_NAME` + the binding's `API_ENDPOINT`, on any backend. |
-| `PROVISION-RERUN-001` | `provision_database` is idempotent on binding liveness + account ownership; `reprovision: true` is the only sanctioned rebuild path. |
+| `PROVISION-RERUN-001` | `provision_database` is idempotent on binding liveness + account ownership; `replace_database` is the only sanctioned rebuild path. |
 | `CODEGEN-RETRY-001` | Transient introspection connection-resets are retried inside `run_codegen`; not yours to handle. |
 | `CODEGEN-OUTAGE-001` | After repeated resets, check backend reachability once, report the blocker, and stop — never loop the tool. |
 | `PNPM-GRAPHQL-OVERRIDE-001` | The root-workspace `graphql` override (written by `run_codegen`) is what keeps a single `grafast`; don't remove it. |
@@ -169,6 +169,6 @@ Some `constructive-*` docs were written for a script-driven repo. Wherever they 
 | Inspect or fix via `psql` / ad hoc SQL | `describe_schema`, the schema tools, `verify-feature.sh` |
 | Check backend reachability | Follow [Preflight](#preflight) for your host |
 | Apply RLS/policies via SQL or scripts | `add_policies` (supported types) or the policies UI |
-| Seed data via SQL/scripts | `add_records` |
+| Seed data via SQL/scripts | `add_records` where the host registers it, else the app and its generated SDK |
 | Load the `safegres` harness skill (the old Authz protocol doc — not the safegres scanner) | `constructive-security` (Authz\* policy semantics) |
 | Load the `db-data-modules` skill | `constructive-blueprints` (node type registry) |

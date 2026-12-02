@@ -381,7 +381,7 @@ The server resolves the effective value using a COALESCE cascade: API setting > 
 
 ## Complete Example
 
-A collaborative document editor with realtime updates:
+A personal document editor with an edit history and realtime updates across the owner's sessions. It does not share documents or edits with other users:
 
 ```json
 {
@@ -389,7 +389,9 @@ A collaborative document editor with realtime updates:
     {
       "table_name": "documents",
       "nodes": [
-        "DataId", "DataTimestamps", "DataDirectOwner",
+        "DataId",
+        { "$type": "DataTimestamps", "data": { "include_id": false } },
+        "DataDirectOwner",
         "DataPublishable",
         "DataRealtime"
       ],
@@ -404,7 +406,7 @@ A collaborative document editor with realtime updates:
       "policies": [
         {
           "$type": "AuthzDirectOwner",
-          "data": { "owner_field": "owner_id" },
+          "data": { "entity_field": "owner_id" },
           "privileges": ["select", "insert", "update", "delete"]
         }
       ]
@@ -412,25 +414,34 @@ A collaborative document editor with realtime updates:
     {
       "table_name": "document_edits",
       "nodes": [
-        "DataId", "DataTimestamps",
+        "DataId",
+        { "$type": "DataTimestamps", "data": { "include_id": false } },
+        "DataDirectOwner",
         { "$type": "DataRealtime", "data": { "operations": ["INSERT"] } }
       ],
       "fields": [
-        { "name": "document_id", "type": { "name": "uuid" } },
-        { "name": "editor_id", "type": { "name": "uuid" } },
         { "name": "patch", "type": { "name": "jsonb" } }
       ],
       "grants": [
         { "roles": ["authenticated"], "privileges": [["select", "*"], ["insert", "*"]] }
+      ],
+      "policies": [
+        {
+          "$type": "AuthzDirectOwner",
+          "data": { "entity_field": "owner_id" },
+          "privileges": ["select", "insert"]
+        }
       ]
     }
   ],
   "relations": [
     {
+      "$type": "RelationBelongsTo",
       "source_table": "document_edits",
       "target_table": "documents",
-      "source_field": "document_id",
-      "delete_action": "cascade"
+      "field_name": "document_id",
+      "scope_fields": ["owner_id"],
+      "delete_action": "c"
     }
   ]
 }
@@ -438,5 +449,5 @@ A collaborative document editor with realtime updates:
 
 This gives you:
 - `documents` table with owner-based security and realtime on all operations
-- `document_edits` append-only table with realtime on inserts only
+- `document_edits` append-only table: a person reads and adds the edits of their own documents (`scope_fields` keeps an edit on a document with the same `owner_id`), with realtime on inserts only
 - Subscriber tables in `subscriptions_public` with derived RLS for both
