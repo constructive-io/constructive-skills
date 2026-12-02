@@ -1,7 +1,7 @@
 ---
 name: cnc-execution-engine
 description: Run raw GraphQL against Constructive APIs, and manage backend contexts and sign-in, with the cnc (constructive) CLI. Use when asked to "run a query", "execute GraphQL", "set up an API context", "sign in from the CLI", "switch backends", or when working with Constructive GraphQL APIs from a terminal.
-compatibility: Node.js 22+, @constructive-io/cli (constructive-io/constructive)
+compatibility: Node.js 22+, @constructive-io/cli 10.0.0
 metadata:
   author: constructive-io
   version: "2.0.0"
