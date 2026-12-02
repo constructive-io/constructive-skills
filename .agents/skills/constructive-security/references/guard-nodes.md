@@ -35,7 +35,9 @@ Execution order: **RLS (Authz) → Guard* → DML → LimitTrackUsage → EventT
       { "name": "status", "type": { "name": "text" } }
     ],
     "nodes": [
-      "DataId", "DataTimestamps", "DataDirectOwner",
+      "DataId",
+      { "$type": "DataTimestamps", "data": { "include_id": false } },
+      "DataDirectOwner",
       { "$type": "GuardStepUp" }
     ],
     "policies": [{ "$type": "AuthzDirectOwner", "privileges": ["select", "insert", "update", "delete"], "data": { "entity_field": "owner_id" } }]

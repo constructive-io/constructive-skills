@@ -669,9 +669,9 @@ A common pattern: provision entity types in Phase 0, then create domain tables i
       "table_name": "messages",
       "nodes": [
         "DataId",
-        "DataTimestamps",
+        { "$type": "DataTimestamps", "data": { "include_id": false } },
         "DataDirectOwner",
-        { "$type": "DataEntityMembership", "data": { "entity_field_name": "channel_id" } }
+        { "$type": "DataEntityMembership", "data": { "entity_field_name": "channel_id", "include_id": false } }
       ],
       "fields": [
         { "name": "body", "type": { "name": "text" } },

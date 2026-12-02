@@ -586,6 +586,8 @@ Effective: org members can read; only system sessions (triggers/jobs) can write
 
 > **Guard-style, human-only.** Blocks principals (agents / API keys) from a sensitive mutation so that only the owning human can perform it. This is the counterpart to `AuthzSystemOnly`: `AuthzHumanOnly` blocks non-human principals, `AuthzSystemOnly` blocks everyone who is not the platform.
 >
+> Set `permissive: false` on the policy, alongside a permissive policy that grants the intended access. A permissive `AuthzHumanOnly` policy would grant access to every human session.
+>
 > **Note:** the platform also applies `AuthzHumanOnly` as a guard on its own credential and principal operations.
 
 **Intent:** Only a human session (not a delegated principal) may call the operation.

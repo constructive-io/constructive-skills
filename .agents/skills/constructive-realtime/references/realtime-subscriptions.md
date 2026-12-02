@@ -381,7 +381,7 @@ The server resolves the effective value using a COALESCE cascade: API setting > 
 
 ## Complete Example
 
-A document editor with an edit history and realtime updates. Each person reads and changes their own documents, and every session they have open receives the edits:
+A personal document editor with an edit history and realtime updates across the owner's sessions. It does not share documents or edits with other users:
 
 ```json
 {
@@ -389,7 +389,9 @@ A document editor with an edit history and realtime updates. Each person reads a
     {
       "table_name": "documents",
       "nodes": [
-        "DataId", "DataTimestamps", "DataDirectOwner",
+        "DataId",
+        { "$type": "DataTimestamps", "data": { "include_id": false } },
+        "DataDirectOwner",
         "DataPublishable",
         "DataRealtime"
       ],
@@ -412,7 +414,8 @@ A document editor with an edit history and realtime updates. Each person reads a
     {
       "table_name": "document_edits",
       "nodes": [
-        "DataId", "DataTimestamps",
+        "DataId",
+        { "$type": "DataTimestamps", "data": { "include_id": false } },
         "DataDirectOwner",
         { "$type": "DataRealtime", "data": { "operations": ["INSERT"] } }
       ],

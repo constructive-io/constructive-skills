@@ -60,7 +60,7 @@ The registry (`node-type-registry`) exports 27 Authz nodes, so this skill docume
 | 15 | `AuthzRelatedMemberList` | Actor in related UUID array | related table ref, `owned_table_key`, `owned_table_ref_key`, `this_object_key` |
 | 16 | `AuthzAllowAll` | Unconditional allow | `{}` |
 | 17 | `AuthzDenyAll` | Generates `FALSE`; use a restrictive policy for a hard deny alongside other policies | `{}` |
-| 18 | `AuthzFilePath` | Path-scoped file sharing (ltree) | path-shares table ref, files table ref, `capability_field` |
+| 18 | `AuthzFilePath` | Path-scoped file sharing (ltree) | Required: path-shares table ref, files table ref, `capability_field` |
 | 19 | `AuthzNotReadOnly` | Restricts mutations for read-only members | `entity_field`, and the scope: `entity_type`, `membership_type`, or `sprt_schema` with `sprt_table` |
 | 20 | `AuthzComposite` | Boolean tree (AND/OR/NOT) of other policies | `AND`/`OR`/`NOT` keywords |
 | 21 | `AuthzSystemOnly` | Restrict writes to system sessions (triggers/jobs) — `role_type='system'` | `{}` |
@@ -69,7 +69,7 @@ The registry (`node-type-registry`) exports 27 Authz nodes, so this skill docume
 | 24 | `AuthzValueMatch` | `EXISTS` in a related table with a value match on the ref row | referenced table ref, `join`, `match`; optional `conditions` |
 | 25 | `AuthzColumnSecurity` | Guard selected INSERT/UPDATE column writes with a nested Authz node or immutability rule | `columns`, `rule`, `authz`/`values`/`allowed` |
 | 26 | `AuthzDatabaseClaim` | Rows that the platform's connections bound to one database reach; checks no person or team | `entity_field` (default `database_id`) or `schema_id`; optional `lane_attested` |
-| 27 | `AuthzHumanOnly` | Only a person signed in as themselves passes, not an agent key with its own identity; a limit on top of the policy that grants access | `{}` |
+| 27 | `AuthzHumanOnly` | Only a person signed in as themselves passes, not an agent key; set `permissive: false` alongside the policy that grants access | `{}` |
 
 > **Ownership on membership-scoped tables:** never put a bare `AuthzDirectOwner` / `AuthzDirectOwnerAny` on a table that also has a membership policy (`AuthzAppMembership`, `AuthzEntityMembership`, `AuthzRelatedEntityMembership`). Permissive policies are ORed, so the owner arm survives membership removal — a user kicked out of the org still reads and edits everything they authored. Use the compound owner policies: `AuthzAppMemberOwner` (app-global rows), `AuthzMemberOwner` (`entity_id` on the row), `AuthzRelatedMemberOwner` (entity reached via a related table). `AuthzDirectOwner` is for personal tables with no membership context (emails, devices, settings) and for rows whose owner is legitimately not a member (pending membership self-read, invite receiver, share grantee). Nothing enforces this at write time — it is a documented convention.
 

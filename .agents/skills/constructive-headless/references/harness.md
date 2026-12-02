@@ -15,10 +15,9 @@
 ```bash
 npx --yes --package=@agentic-kit/cli -- agent help
 npx --yes --package=@agentic-kit/cli -- agent skills list
-npx --yes --package=@agentic-kit/cli -- agent login
 ```
 
-At the prompt, give the devnet API endpoint from the public profile (`CONSTRUCTIVE_DEVNET_API_ENDPOINT` in `devnet.env.example`). This flow signs in to Constructive and creates a stored CLI API key. For CI or an isolated test, set `CONSTRUCTIVE_STASH_DIR` to a dedicated directory: the CLI then keeps its state there, not in `~/.constructive`. The CLI accepts a separate model-provider credential through Pi. Use an interactive or approval-capable host for operations that ask for confirmation.
+A person, not the agent, sets up the sign-in. If no session is available, ask the person to sign in interactively with `npx --yes --package=@agentic-kit/cli -- agent login` and give the devnet API endpoint from the public profile (`CONSTRUCTIVE_DEVNET_API_ENDPOINT` in `devnet.env.example`). This creates a stored CLI API key. For CI or an isolated test, use a dedicated `CONSTRUCTIVE_STASH_DIR` rather than `~/.constructive`. The CLI accepts a separate model-provider credential through Pi. Use an interactive or approval-capable host for operations that ask for confirmation.
 
 ```bash
 npx --yes --package=@agentic-kit/cli -- agent
