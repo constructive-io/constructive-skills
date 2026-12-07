@@ -26,7 +26,7 @@ Skills are organized into 34 focused skills. Every skill has a `SKILL.md`, with 
 
 | Skill | Description |
 |-------|-------------|
-| [`constructive-headless`](.agents/skills/constructive-headless/SKILL.md) | Connect an agent or script to hosted devnet without Airpage. Includes a public connection profile, API checks, and guidance for choosing a domain skill or the terminal harness. |
+| [`constructive-headless`](.agents/skills/constructive-headless/SKILL.md) | Use the `constructive` CLI as an agent — how to start, the plan and approval path for changes, and the rules for sign-in, secrets and agent rights |
 | `constructive-features` | Intent router — maps application capabilities to Blocks feature packs and the domain skill that explains the underlying behavior |
 | `constructive-blocks` | Constructive Blocks — feature packs, Console Kit, registry installation, tenant descriptors, capability discovery, and runtime contracts |
 | `constructive-builder` | Agent-driven tenant frontend harness — assembles and acceptance-checks Blocks against an existing app workspace and already-provisioned tenant |
