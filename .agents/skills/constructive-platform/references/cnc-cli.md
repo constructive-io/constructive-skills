@@ -9,7 +9,7 @@ metadata:
 
 # CNC Execution Engine
 
-`cnc` and `constructive` are the same binary (`@constructive-io/cli`). The examples use `constructive`, as its help and its next steps do. This page covers backend contexts, sign-in and raw GraphQL. For the exact commands of the installed version, ask the CLI: `constructive --llms` lists every command, `constructive <command> --help` shows its flags and examples, and `constructive <command> --schema` prints its input as JSON Schema. To work as an agent in a project, follow [With the Constructive CLI](../../constructive-headless/SKILL.md#with-the-constructive-cli).
+`cnc` and `constructive` are the same binary (`@constructive-io/cli`). The examples use `constructive`, as its help and its next steps do. This page covers backend contexts, sign-in and raw GraphQL. For the exact commands of the installed version, ask the CLI: `constructive --llms` lists every command, `constructive <command> --help` shows its flags and examples, and `constructive <command> --schema` prints its input as JSON Schema. To work as an agent in a project, follow [constructive-headless](../../constructive-headless/SKILL.md).
 
 ## When to Apply
 
@@ -30,7 +30,7 @@ constructive status
 constructive api query 'query { __typename }'
 ```
 
-From a script, the password comes from stdin, never as a flag value. An agent never signs in: it acts as the agent the person set up for it, with `--as <name>`.
+From a script, the password comes from stdin, never as a flag value. An agent signs in only when the person asks it to, with the password piped from an environment variable or a file the person named.
 
 ```bash
 printf %s "$PASSWORD" | constructive login --email you@example.com --password-stdin
