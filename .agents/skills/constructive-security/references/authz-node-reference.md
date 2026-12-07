@@ -75,8 +75,8 @@ Only the person whose id is in the row's owner column, and only while they are a
 
 **Use when**
 
-- A private list per person in the app: use it for read, create, update and delete.
-- App-wide rows that only their author may change: use it for update and delete.
+- A private list per person in an app that approves its members: use it for read, create, update and delete. New members start unapproved unless the app changes its defaults, and this rule refuses them until they are approved.
+- App-wide rows that only their author may change, in an app that approves its members: use it for update and delete.
 
 **Avoid when**
 
@@ -108,7 +108,7 @@ Any active member of the app gets every row; the row itself is not checked.
 
 **Use when**
 
-- Rows that belong to the whole app, not to one team or person.
+- Rows that belong to the whole app, not to one team or person, in an app that approves its members. New members start unapproved unless the app changes its defaults, and this rule refuses them until they are approved.
 - App-wide admin screens, with is_admin or a capability.
 
 **Avoid when**
@@ -230,10 +230,12 @@ Only the person whose id is in the row's owner column gets access, with no check
 **Use when**
 
 - Personal account rows with no team or app membership around them, such as a person's own devices or settings.
+- A private list per person in an app that lets people in as soon as they sign up: use it for read, create, update and delete. It does not wait for anyone to approve the person, and the person keeps access to their rows after they leave the app or are banned.
 
 **Avoid when**
 
-- Rows that belong to a team or the app: use AuthzMemberOwner or AuthzAppMemberOwner, so a person who leaves loses access.
+- Rows that belong to a team: use AuthzMemberOwner, so a person who leaves or is banned loses access.
+- A private list per person, or rows only their author may change, in an app that approves its members: use AuthzAppMemberOwner, so a person who leaves or is banned loses access.
 - Next to a membership policy on the same table: a removed member keeps access to every row they own.
 
 **Risks**
@@ -257,7 +259,8 @@ Anyone whose id is in one of the row's listed owner columns gets access, with no
 
 **Avoid when**
 
-- Rows that belong to a team or the app: fence each owner column with AuthzMemberOwner or AuthzAppMemberOwner.
+- Rows that belong to a team: fence each owner column with AuthzMemberOwner, so a person who leaves or is banned loses access.
+- Rows in an app that approves its members: fence each owner column with AuthzAppMemberOwner, so a person who leaves or is banned loses access.
 
 **Risks**
 
