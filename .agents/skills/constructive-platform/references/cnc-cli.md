@@ -53,6 +53,7 @@ Any command takes `--context <name>` to use another context for one run, without
 
 | Command | What it does |
 |---------|--------------|
+| `constructive signup --email <email>` | Ask the backend for a new account, and store nothing: the backend emails a confirmation link, and `login` works once it is opened. `--api-endpoint` names the backend, as for `login`; the password comes from a prompt or `--password-stdin`; `--resend` only sends the confirmation email again. |
 | `constructive login --email <email>` | Sign in with email and password, make an API key that lasts 30 days, store it under the context, end the password sign-in, and make the backend the active context. `--api-endpoint` names the backend (default: `CONSTRUCTIVE_API_ENDPOINT`, else the context's); for that backend's own endpoint it signs in with every plane the `CONSTRUCTIVE_*` variables or the context give. `--password-stdin` reads the password from stdin. An account with a second factor then needs its code: a terminal asks for it, and a run without one stops with `second-factor-required` (exit 4) and the step that gives it with `--code-stdin`. A sign-in that makes no key changes nothing; at the key limit, run `logout` first or revoke a key in the app. |
 | `constructive whoami` | Show the signed-in account, asking the backend once whether it accepts the credential. Exit 4 with `signed-out` or `credential-rejected` when no usable credential is stored. |
 | `constructive status` | Show the backend, the account, the database bound to the directory, and the version the backend's server runs. It never fails for a missing piece: the data says what is missing, and `meta.next` names the command for it. |
@@ -90,6 +91,7 @@ Rows belong to the app's own users, under the app's own row rules, so these comm
 | Command | What it does |
 |---------|--------------|
 | `constructive app login --email <email>` | Sign in to the app of the bound database with an account of the app, and keep the sign-in in the store for that database. The password comes from a prompt or `--password-stdin`. |
+| `constructive app signup --email <email>` | Add a user to the app of the bound database, a second user to test the row rules with, and store nothing: sign in as that user with `app login`. The account that created the database is an app user already, with the same email and password. |
 | `constructive app logout` | End the app sign-in at the app's server and remove it from the store. |
 | `constructive records add <table> --records <json>` | Add rows, after their plan. |
 | `constructive records update <table> --records <json>` | Change rows by their primary key, after their plan. |
