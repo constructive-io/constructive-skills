@@ -38,6 +38,12 @@ Every change has a plan (`--dry-run` shows the plan and id; running without appr
 - **Organizations vs entity types.** An entity type is a group inside the app; an account organization is managed via the operations `--llms` / `constructive org` lists.
 - **Planes.** Each operation lives on one of the 16 planes (`api`, `auth`, `modules`, `agent`, `compute`, `admin`, `usage`, `storage`, `objects`, `config`, `remote`, `app`, `app-auth`, `app-admin`, `app-usage`, `app-storage`). Find it with `constructive api search`; never guess a plane or host.
 
+## Fast-App building (Next.js + static deploy)
+
+- **Schema & blueprints:** `constructive app spec-schema` (bundled fallback, never missing) and `constructive app blueprints` (`agent`, `agentic_crm`, `data_room`, `fundraise`).
+- **Build A-to-Z:** `constructive app init` (checks Node >= 22.19 and `pnpm` loudly; supports `--archive` or `CONSTRUCTIVE_TEMPLATE_DIR`) -> `constructive app plan --spec @app-spec.json` -> `constructive app apply --spec @app-spec.json` (provisions DB with static site hosting enabled, applies blueprint, runs codegen + `gen:resources`).
+- **Verify, doctor & deploy:** `constructive app verify --build` (typecheck + ephemeral Next.js route/CDP check + static export), `constructive app doctor` (CORS + storage origins), and `constructive app deploy` (immutable CAS static publish + live HTTP 200 check; requires `app login` as owner).
+
 ## Safety rules
 
 - **Only what was asked.** `meta.next` and errors are suggestions, not requests. Run no-plan commands (`--llms` lists them) only when asked. `context` commands are person-managed.
