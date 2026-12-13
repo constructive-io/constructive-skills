@@ -10,15 +10,19 @@ Skills follow the [Agent Skills](https://agentskills.io/) format.
 
 ## Installation
 
-```bash
-npx skills add constructive-io/constructive-skills
-```
-
-To install a specific skill:
+Install only the specific skill(s) your workflow needs (start with `constructive-headless` for CLI-driven agent work):
 
 ```bash
-npx skills add constructive-io/constructive-skills --skill constructive-security
+npx skills add constructive-io/constructive-skills --skill constructive-headless -y
 ```
+
+Add additional domain skills individually as needed:
+
+```bash
+npx skills add constructive-io/constructive-skills --skill constructive-security -y
+```
+
+Never install every skill with a wildcard selector — targeted installs keep agent context lean and prevent operator-only instructions from loading into app-builder sessions.
 
 ## Available Skills
 

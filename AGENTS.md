@@ -10,6 +10,7 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 
 | Skill | Absorbs | Purpose |
 |-------|---------|---------|
+| **constructive-headless** | *(standalone)* | Use the `constructive` CLI as an agent — start, Wave 5 plan/approval rules, sign-in, secrets, 16 planes, and agent rights |
 | **constructive-features** | *(router)* | Maps application capabilities to Blocks feature packs and authoritative domain skills |
 | **constructive-blocks** | Constructive Blocks | Feature packs, Console Kit, registry installation, tenant descriptors, discovery, and runtime contracts |
 | **constructive-builder** | application harness | Agent-driven frontend assembly and acceptance against an existing workspace and already-provisioned tenant |
@@ -45,6 +46,24 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 | **constructive-harness** | *(from Constructive harness)* | The harness build workflow — init, brief intake, build-orchestrator state machine, and the typed database/schema/codegen tools (references per phase) |
 
 Each umbrella skill has a `SKILL.md` router and a `references/` directory with detailed topic-specific documentation.
+
+## Onboarding & Installation
+
+Always recommend targeted skill installation (never a wildcard install of every skill):
+
+```bash
+npx skills add constructive-io/constructive-skills --skill constructive-headless -y
+```
+
+## Validation & Hygiene Check
+
+Run the checked-in hygiene and drift guard before committing any skill change:
+
+```bash
+node scripts/check-skills.mjs
+# Optional: cross-check CLI command references against `constructive --llms --json`
+node scripts/check-skills.mjs --cli-llms path/to/llms.json
+```
 
 ## Creating a New Skill
 

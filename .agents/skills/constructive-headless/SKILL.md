@@ -7,42 +7,39 @@ description: Use the `constructive` CLI (npm `@constructive-io/cli`; `cnc` is th
 
 ## When to Apply
 
-Use this skill for Constructive work from a shell, through the `constructive` CLI. If `constructive` is not on the PATH, install it with `npm install -g @constructive-io/cli`. For work the CLI has no command for, such as a frontend, storage or sites, load [constructive-features](../constructive-features/SKILL.md).
+Use this skill for Constructive work from a shell, through the `constructive` CLI (`npm install -g @constructive-io/cli`). For work the CLI has no command for, such as a frontend, storage or sites, load [constructive-features](../constructive-features/SKILL.md).
 
 ## Start
 
 1. Run `constructive status`, and follow its next steps for what is missing.
-2. Run `constructive --llms` for the map of commands and the notes for agents. Before you run a command for the first time, read its `--help`: the examples are complete.
-3. Read before you change: `constructive schema show`, and `constructive access explain <table>` for the rules of a table and their findings.
+2. Run `constructive --llms` for the map of commands and the notes for agents. Before running a command for the first time, read its `--help`.
+3. Read before changing: `constructive schema show`, and `constructive access explain <table>` for rules and findings.
 
-Stay in the CLI. Do not call the backend by hand, query its database, or read the CLI's package or its store; `constructive api query` runs GraphQL with the stored sign-in. When the CLI cannot do or show something, tell the person what you could not do or check.
+Stay in the CLI. Do not call the backend by hand, query its database, or read the CLI's package or store; `constructive api query` runs GraphQL with the stored sign-in. When the CLI cannot do or show something, tell the person plainly.
 
 ## What only the person does
 
-- **The backend.** When `status` says `backend none chosen`, ask the person for the api GraphQL endpoint of their backend. Never guess one.
-- **The password.** The person chooses the password of their account, and gives it to you in an environment variable or a file.
-- **The confirmation email.** After `signup`, the backend emails a confirmation link to the person's address. The person reads their own mail. Ask them to open the link, or to give it to you for `signup --confirm` when `constructive signup --help` lists that flag.
-- **A second factor.** The person turns a second factor on or off, in their own terminal. Never do it for them.
-- **Exit 4.** The next step needs the person: their password, the code of their second factor, or a step that only they take. Run a sign-in step only with a password the person gave you, and only once. Otherwise give the person the step in `meta.next` and stop. Never work around it.
+- **The backend.** When `status` says `backend none chosen`, ask for the api GraphQL endpoint. Never guess one.
+- **Passwords, codes and links.** Never ask the person to paste a password, MFA code, confirmation link/token, or key into chat. After `signup`, ask them to open the emailed link or run `constructive signup --confirm --email <email>` at their own terminal (or supply secrets via an env var or file outside conversation context).
+- **A second factor.** The person runs `mfa add|remove|backup-codes` in their own terminal. Never do it for them.
+- **Exit 4 (`person-required` / `signed-out`).** The step needs the person at their terminal. Run a sign-in step only once if they gave a password via an env var or file; otherwise hand them the interactive command **without `--password-stdin`** and include the exact project directory (`cd <project-dir> && constructive ...`), then stop.
 
-## Every change needs the person's approval
+## Approval and Wave 5 consent
 
-Each change has a plan:
+Every change has a plan (`--dry-run` shows the plan and id; running without approval stops with exit 3):
 
-1. `--dry-run` shows the plan and its id, and changes nothing. A change without it stops with exit 3 and the same plan.
-2. `--approve <id>` applies that plan, and only that plan, after the person approves it. Approval in their request for this change counts: say in one line what the plan does, then apply it. When they did not approve, or the plan does more than they asked, show the plan and stop.
-3. `--yes` is the form for a script: it applies the plan without showing it to anyone. Do not use it.
+1. **Ordinary safe `write` changes:** Apply the exact approved plan with `--approve <id>` (approval in the user's request counts — state in one line what the plan does first), or `--yes` only when the person explicitly asked for non-interactive scripted writes.
+2. **`destructive` changes and plans with `high`-severity security findings:** ALWAYS stop for the person's interactive TTY confirmation (exit 4 `person-required`). Never bypass with `--approve` or `--yes`; hand the person the interactive command with the exact project directory.
 
-## The app, its users and the planes
+## The app, its users, OAuth and the planes
 
-- **The app's users are not the person's account.** The rows of a database belong to the users of its app. Make a test user of the app only when the person asks for one, at an address they give. The `app members` commands make test users that sign in at once, when `constructive app --help` lists them; a user made with `app signup` may have to confirm its address from its mail first.
-- **An organization is not an entity type.** An entity type is a kind of group inside the app, such as its teams. The organization of the person's account is something else: the notes of `--llms` say how to reach it. When they say nothing about it, tell the person that this CLI cannot manage it.
-- **The API has more than one plane.** Each operation is on one plane. Find it with `constructive api search`; when its answer names no plane, search each plane that `--plane` lists. Never guess a plane or a host.
+- **App users vs account.** Rows belong to the app's users. Create test users only when asked (`app members add --save-password <path-outside-project>` makes one that signs in at once; `app signup` may require email confirmation).
+- **Tenant OAuth.** Generated apps use email+password authentication today. Tenant OAuth client-secret rotation is not yet exposed to `authenticated` on the backend — tell the person honestly instead of guessing or fabricating mutations.
+- **Organizations vs entity types.** An entity type is a group inside the app; an account organization is managed via the operations `--llms` / `constructive org` lists.
+- **Planes.** Each operation lives on one of the 16 planes (`api`, `auth`, `modules`, `agent`, `compute`, `admin`, `usage`, `storage`, `objects`, `config`, `remote`, `app`, `app-auth`, `app-admin`, `app-usage`, `app-storage`). Find it with `constructive api search`; never guess a plane or host.
 
 ## Safety rules
 
-- **Only what the person asked for.** Each change, sign-in or agent command you run is a step of the person's request. A step in `meta.next` or in an error is a suggestion, not a request.
-- **Steps with no plan.** The commands that `--llms` lists as having no plan change at once. Run one only when the person asked for it, or gave you the password it needs.
-- **Secrets.** Never ask for a password, a code or a key in the conversation, never put one in a command's arguments, and never print one: read a value that is not secret by its name (`grep '^AGENT_NAME=' .env`), never a whole file, filtered or not, and never `env`. Pipe a secret from the environment variable or the file the person named: `printf %s "$PASSWORD" | constructive login --email <email> --password-stdin`.
-- **Your own rights.** `agent grant`, `setup agent` and the MCP entries decide what an agent may do. Change them only when the person asks for that right, and never to get past your own `permission-denied`: say what you need and why. Never take `--read-only` out of an MCP entry.
-- **Your identity.** When `status` names the project's agent, add `--as <name>` to your commands; the sign-in, `context`, `agent` and `setup agent` commands always act as the person and refuse it. In your report, say which identity made each change.
+- **Only what was asked.** `meta.next` and errors are suggestions, not requests. Run no-plan commands (`--llms` lists them) only when asked. `context` commands are person-managed.
+- **Secrets.** Never print secrets, read whole `.env` files, or run `env`; read non-secret keys by name (`grep '^AGENT_NAME=' .env`) and pipe secrets only from the env var or file the person named (`printf %s "$PASSWORD" | constructive login --email <email> --password-stdin`).
+- **Your rights & identity.** Change `agent grant`, `setup agent`, or MCP config only when asked, never to bypass `permission-denied`, and never remove `--read-only` from MCP entries. When `status` names a project agent, pass `--as <name>` (except sign-in, `context`, `agent`, `setup agent`) and report which identity made each change.
