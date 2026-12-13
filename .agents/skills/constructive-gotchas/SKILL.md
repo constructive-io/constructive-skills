@@ -41,6 +41,7 @@ Tables provisioned with `AuthzEntityMembership` policy have a required `entity_i
 In Constructive, `user.id` IS the personal organization id. After per-database sign-in, use the `userId` from the sign-in response as the `entityId` for all create mutations:
 
 ```typescript
+// Credentials come from user input or environment variables — never hardcode or log tokens/passwords.
 const signIn = await authClient.mutation.signIn(...).execute();
 const entityId = signIn.signIn.result.userId;
 
@@ -157,13 +158,13 @@ Do not send a string type, raw SQL, `defaultValue`, or `default_value` in `field
 
 ## SQL-001
 
-Do not use ad hoc SQL to inspect, provision, or reverse-engineer the Constructive platform.
+Do not use ad hoc SQL to inspect, provision, or reverse-engineer the Constructive platform, and never disable email verification or alter auth tables with SQL.
 
 Allowed SQL is limited to:
 
-- `auto-verify-email`
-- `fix-membership-defaults`
-- bounded verification queries already defined in the repo scripts
+- bounded, read-only verification queries already defined in the repo scripts
+
+For local test users and membership defaults, use the app admin plane (`constructive app members add`, `constructive app members approve`, `constructive app members defaults`) or Mailpit (`http://localhost:8025`) rather than direct SQL mutations.
 
 If the SDK surface does not match the live platform, use a documented compatibility shim if one exists. Do not replace Phase 2.2 with a direct SQL provisioning path.
 
@@ -181,28 +182,34 @@ Phase 2.2 assumes that baseline and uses the live platform plus SDK as the sourc
 
 ## SERVER-001
 
-`cnc server` is a background process that can die at any time (crash, OOM, shell exit). **Before starting any phase that calls the platform** (2.2, 2.3, 2.4, 2.5), verify the server is still healthy:
+`cnc server` is a background process that can exit unexpectedly (crash, OOM, shell exit). **Before starting any phase that calls the platform** (2.2, 2.3, 2.4, 2.5), verify the server is healthy:
 
 ```bash
-STATUS="$(curl -s -o /dev/null -w "%{http_code}" http://api.localhost:3000/graphql 2>/dev/null || echo "000")"
+STATUS="$(curl -s --connect-timeout 5 --max-time 10 -o /dev/null -w "%{http_code}" http://api.localhost:3000/graphql 2>/dev/null || echo "000")"
 if [ "$STATUS" != "405" ]; then
-  echo "cnc server is down (got HTTP $STATUS). Restarting..."
-  lsof -ti :3000 | xargs kill -9 2>/dev/null; sleep 1
-  nohup bash -c 'eval "$(pgpm env)" && PGDATABASE=constructive cnc server --port=3000 --origin "*"' > /tmp/cnc-server.log 2>&1 &
-  for i in $(seq 1 30); do
-    S="$(curl -s -o /dev/null -w "%{http_code}" http://api.localhost:3000/graphql 2>/dev/null || echo "000")"
-    [ "$S" = "405" ] && break
-    sleep 1
-  done
+  echo "cnc server is not responding on :3000 (got HTTP $STATUS)."
+  # Check whether any process is already bound to :3000 before starting a new server
+  lsof -i :3000
 fi
 ```
 
-The agent **can and should** restart the server itself. Do not ask the user to restart it. The server runs from any directory — it only needs `PGDATABASE=constructive`, `pgpm env` for Postgres connection variables, and `--origin "*"` to avoid an interactive CORS prompt.
+If port 3000 is **not** in use, start the local dev server:
+
+```bash
+nohup bash -c 'eval "$(pgpm env)" && PGDATABASE=constructive cnc server --port=3000 --origin "*"' > /tmp/cnc-server.log 2>&1 &
+for i in $(seq 1 30); do
+  S="$(curl -s --connect-timeout 5 --max-time 10 -o /dev/null -w "%{http_code}" http://api.localhost:3000/graphql 2>/dev/null || echo "000")"
+  [ "$S" = "405" ] && break
+  sleep 1
+done
+```
+
+If another process is already holding port 3000 (or another port), **never force-kill it blindly** — inspect the process with `lsof -i :3000` and `/tmp/cnc-server.log`, and ask the user to confirm before stopping or restarting an existing process (or start on an alternate port). Under the hosted/harness workflow (`LIFECYCLE-001`), treat the backend as a remote dependency and do not start or stop it.
 
 If the server starts but GraphQL `POST` verification still fails, common causes are:
 
 1. `cnc` is outdated — run `npm i -g @constructive-io/cli@latest`
-2. another `cnc server` on a different port is conflicting with connection pools — kill it with `lsof -ti :5555 | xargs kill -9`
+2. another `cnc server` on a different port is conflicting with connection pools — inspect with `lsof -i :5555` and ask the user to stop the conflicting instance cleanly
 3. `/tmp/cnc-server.log` contains PostGraphile or pg-cache errors
 
 ## SDK-001
@@ -638,60 +645,29 @@ generator (a separate SoT — do not edit the generated `flows.json` here); when
 `TokenManager.getToken(...).token?.accessToken` form from `references/blocks-onramp.md` Step 5b, not the
 flows.json snippet verbatim.
 
-## Provisioning Workarounds (SQL Access Required)
+## Post-Provision Verification & Membership Setup
 
-Apply both workarounds after every provision run (`pnpm run provision`). These require a direct PostgreSQL connection — if the agent only has GraphQL API access, skip these.
+Never disable or auto-verify email verification via raw SQL, and never log or echo credentials/tokens into agent context.
 
-### auto-verify-email
+### Email confirmation and local test users
 
-Email verification defaults to `false`, which blocks sign-in. Set `emails.is_verified` default to `true` and backfill existing rows. (Same **dash-collapse trap** as `fix-membership-defaults` below: rewrite each `_` in the db name to `%` — `LIKE '%my%app%a%'` — or the match no-ops on a shared hub.)
+New sign-ups require email confirmation before sign-in succeeds. Instead of modifying `emails.is_verified` via SQL:
 
-```sql
--- Find the user-identifiers schema for your database (rewrite _ -> % in <db-name>)
-SELECT schema_name FROM information_schema.schemata
-WHERE schema_name LIKE '%user-identifiers-public'
-      AND schema_name LIKE '%<db-name-with-_-as-%>%'
-ORDER BY schema_name DESC LIMIT 1;
+- **In local development:** read the confirmation email in Mailpit (`http://localhost:8025`) or have the person confirm at their terminal with `constructive signup --confirm --email <email>`.
+- **For verified local test users of an app:** use the app admin plane (`constructive app members add <email> --save-password "$HOME"/test-user.pw`, which creates a verified member and stores the password outside the project with mode `0600`).
 
--- Then run (replace <schema> with the result above):
-ALTER TABLE "<schema>".emails ALTER COLUMN is_verified SET DEFAULT true;
-UPDATE "<schema>".emails SET is_verified = true WHERE is_verified = false;
+### Membership defaults
+
+If an app's `AuthzAppMembership` rules block new sign-ups because new members start unapproved, update membership defaults through the supported app admin plane instead of direct SQL:
+
+```bash
+# Inspect current members and defaults as the app owner
+constructive app members
+
+# Approve a specific member or update defaults for new members
+constructive app members approve <user-id>
+constructive app members defaults --approved
 ```
-
-Replace `<db-name>` with your database name and `<schema>` with the schema found by the first query.
-
-### fix-membership-defaults
-
-Membership defaults can block per-database sign-in. Update `app_membership_defaults` so `is_approved = TRUE` and `is_verified = TRUE`.
-
-```sql
--- Find the memberships schema for your database
-SELECT schema_name FROM information_schema.schemata
-WHERE (schema_name LIKE '%memberships-public' OR schema_name LIKE '%memberships_public')
-      AND schema_name LIKE '%<db-name>%'
-ORDER BY schema_name DESC LIMIT 1;
-
--- Then run (replace <schema> with the result above):
-UPDATE "<schema>".app_membership_defaults SET is_approved = TRUE, is_verified = TRUE;
-```
-
-Replace `<db-name>` with your database name and `<schema>` with the schema found by the first query.
-
-> 🚨 **Dash-collapse trap (the `LIKE '%<db-name>%'` above no-ops on a shared hub).** Per-DB schema names
-> are NOT the underscore db name — they are dash-collapsed (db `my_app_a` → `my-appa-<hash>-…`). A literal
-> `LIKE '%my_app_a%'` matches ZERO rows (and `_` is itself a SQL single-char wildcard). **Turn each `_`
-> into a `%`** for a collapse-tolerant match.
->
-> 🚨 **But ANCHOR it — a FLOATING `'%my%app%a%'` causes CROSS-TENANT BLEED.** A leading-`%` pattern whose
-> db name is a substring of another schema family matches SIBLING tenants too (e.g. a db containing
-> `members` floats into another tenant's `…memberships-public`, since 'memberships' contains 'members') —
-> during a concurrent run you'd approve the WRONG tenant. Anchor the db-name portion at the **start**
-> (`LIKE 'my%app%a%…'`, no leading `%`) and pin a unique suffix, OR resolve the exact tenant schema prefix
-> from `pg_namespace` and match `LIKE '<sub>-<hash>-%'`. The `provision.ts` template now does exactly this
-> (anchors on the captured `<sub>+<hash>`, not a floating `%…%`); use the same anchored approach if you run
-> it by hand — never a bare `LIKE '%<db-name>%'`.
-
-> **Tip:** The `provision.ts` template in `skill-supplements.md` already includes both workarounds as part of its post-provisioning steps.
 
 ### authenticated grants + RLS for per-DB CRUD (F3 — grant half)
 
@@ -706,9 +682,9 @@ form) — see [`constructive-security` → SKILL.md](https://github.com/construc
 The grant is one of **two** independent requirements for working per-DB writes — keep them separate:
 
 1. **Grant** — guaranteed by including `grants[{ roles: ['authenticated'], … }]` in the provision/blueprint shape (above). Toolkit-teachable.
-2. **Membership approval** — the new per-DB signup user must be approved/verified, or RLS denies writes even though the grants are present. This is the `fix-membership-defaults` SQL workaround (above; set `app_membership_defaults.is_approved = TRUE, is_verified = TRUE`). Only the *membership-defaulting-to-unapproved* behavior is a platform-side root cause; the durable fix lands in the platform.
+2. **Membership approval** — the new per-DB signup user must be approved/verified, or RLS denies writes even though the grants are present. Manage this via the app admin plane (`constructive app members approve` / `constructive app members defaults --approved`, above) rather than direct SQL.
 
-**Verify both landed:** as a signed-in `authenticated` user, insert a row AND read it back. A `permission denied` means the grant did not land (check `grants[]` is in the provision shape); a 2xx that returns no row means the membership is not approved (run `fix-membership-defaults`).
+**Verify both landed:** as a signed-in `authenticated` user, insert a row AND read it back. A `permission denied` means the grant did not land (check `grants[]` is in the provision shape); a 2xx that returns no row means the membership is not approved (check `constructive app members`).
 
 ## PROVISION-RERUN-001
 
@@ -716,8 +692,8 @@ If the provision script fails with `already exists` errors (e.g., `function "uui
 
 Recovery:
 
-1. If the previous provision succeeded (tables exist, endpoints work), skip the provision step and continue from post-provision workarounds.
-2. If you need a clean re-provision, drop the database via SQL or the SDK, then re-run `pnpm run create-db && pnpm run provision`.
+1. If the previous provision succeeded (tables exist, endpoints work), skip the provision step and continue.
+2. If you genuinely need a clean re-provision, **ask the user for explicit confirmation first** (destructive — data does not carry over), then use `constructive db recreate <name>` (or `constructive db delete` at the person's terminal) rather than dropping databases unconditionally.
 3. Do NOT re-run provision against an already-provisioned database — extensions and schemas are created once.
 
 ## SUBDOMAIN-001

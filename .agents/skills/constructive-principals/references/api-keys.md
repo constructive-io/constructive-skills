@@ -9,9 +9,13 @@ An API key is the credential a principal authenticates with. Creating a key mint
 
 ## Create a key for the current human
 
+> **Secret handling:** Never print, log, or echo `apiKey` to stdout or into an AI agent's context. For agent credentials, use `constructive agent add <name>` (stores the key in `~/.constructive/` with mode `0600` and never prints it). In automated provisioning scripts that must mint an API key via GraphQL, write the secret directly to a vault/secret manager or a `0600` file outside the repo (e.g., `umask 077 && ... | jq -r '.data.createApiKey.result.apiKey' > "$KEY_FILE"`).
+
 Custom mutations take two arguments: the variables `{ input }`, then an options object carrying `select`. `.execute()` returns a Result union; chain `.unwrap()` to throw on error.
 
 ```typescript
+import { writeFile } from 'node:fs/promises';
+
 const { createApiKey } = await db.mutation
   .createApiKey(
     {
@@ -23,12 +27,14 @@ const { createApiKey } = await db.mutation
         // principalId: '<uuid>',   // optional: attach to an existing principal
       },
     },
-    { select: { result: { apiKey: true, keyId: true, expiresAt: true } } },
+    { select: { result: { keyId: true, expiresAt: true } } },
   )
   .execute()
   .unwrap();
 
-console.log(createApiKey.result.apiKey); // <-- shown ONCE. Store it now.
+// In trusted backend/CI code that selects the one-time secret, sink it directly to a
+// secret manager or 0600 file outside the repo — never console.log() it.
+// await writeFile(secretPath, mintedSecret, { mode: 0o600 });
 ```
 
 ### Input fields (`CreateApiKeyInput`)
@@ -56,14 +62,15 @@ const mint = () =>
   db.mutation
     .createApiKey(
       { input: { principalId, keyName: 'reporting-bot', accessLevel: 'read_only', expiresIn: { days: 90 } } },
-      { select: { result: { apiKey: true, keyId: true, expiresAt: true } } },
+      { select: { result: { keyId: true, expiresAt: true } } },
     )
     .execute();
 
 let minted = await mint();
 if (!minted.ok && minted.errors.some((e) => /step[\s_-]?up/i.test(e.message))) {
+  // Password comes from interactive user input or env var outside model context — never hardcoded
   const verified = await db.mutation
-    .verifyPassword({ input: { password } }, { select: { result: true } })
+    .verifyPassword({ input: { password: process.env.USER_PASSWORD! } }, { select: { result: true } })
     .execute();
   if (verified.data?.verifyPassword?.result !== true) throw new Error('Password verification failed.');
   minted = await mint();
@@ -116,10 +123,11 @@ const { createOrgApiKey } = await db.mutation
         expiresIn: { days: 30 },
       },
     },
-    { select: { result: { apiKey: true, keyId: true, expiresAt: true } } },
+    { select: { result: { keyId: true, expiresAt: true } } },
   )
   .execute()
   .unwrap();
+// When selecting the one-time secret in trusted CI/server code, write it straight to a vault or 0600 file.
 ```
 
 `CreateOrgApiKeyInput`: `{ orgId, principalId?, keyName, accessLevel, mfaLevel, expiresIn }`. Returns `{ apiKey, keyId, expiresAt }` — same plaintext-once rule.
@@ -163,12 +171,12 @@ Revoking is soft — the row stays with `revokedAt` set, so audit history is pre
 
 ## Using the key
 
-Present the plaintext key as a bearer token to the GraphQL endpoint:
+Read the key from an environment variable or `0600` secret file at runtime and pass it in the `Authorization` header (never embed literals in source or print the value):
 
 ```typescript
 const db = createClient({
   endpoint: 'https://api.example.com/graphql',
-  headers: { Authorization: `Bearer ${apiKey}` },
+  headers: { Authorization: `Bearer ${process.env.CONSTRUCTIVE_API_KEY!}` },
 });
 ```
 

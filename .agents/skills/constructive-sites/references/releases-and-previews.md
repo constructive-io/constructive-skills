@@ -4,11 +4,13 @@ A deploy is **bytes + one manifest**. The site-scoped upload mutation allocates 
 
 ## Deploy → publish
 
+Static site deploys run against the **tenant API** (provisioned with `SITE_HOSTING_OVERLAY`, e.g. `constructive db create <name> --with-site`) via `@constructive-io/site-deploy` (`deploySite`) or `constructive app deploy` — not against the platform control-plane host.
+
 ```typescript
 import { deploySite } from '@constructive-io/site-deploy';
 
 const release = await deploySite({
-  api, // authenticated GraphQL executor for the endpoint exposing site upload and release
+  api, // authenticated GraphQL executor for the tenant API with SITE_HOSTING_OVERLAY
   siteId,
   databaseId,
   source: './dist',
@@ -16,7 +18,7 @@ const release = await deploySite({
 });
 ```
 
-Use the authenticated endpoint that exposes both `upload<Prefix>SiteFiles` and site release mutations. The [site deploy client](https://github.com/constructive-io/constructive/tree/main/packages/site-deploy) hashes the files, registers their logical paths, uploads only missing bytes and waits for confirmation before writing the manifest. It never PUTs to a caller-chosen `cas/` key. Missing upload mutation or permission means the endpoint cannot deploy; leave the live release unchanged.
+Use the authenticated tenant API endpoint that has `SITE_HOSTING_OVERLAY` enabled (exposing both `upload<Prefix>SiteFiles` and site release mutations), or run `constructive app deploy`. The [site deploy client](https://github.com/constructive-io/constructive/tree/main/packages/site-deploy) hashes the files, registers their logical paths, uploads only missing bytes and waits for confirmation before writing the manifest. It never PUTs to a caller-chosen `cas/` key. Missing upload mutation or permission means the endpoint cannot deploy; leave the live release unchanged.
 
 `siteRelease` is one row per site. Redeploying updates that row and creates a new commit. Omit `publish` to leave the live pointer unchanged; the returned `commitId` can be published later or assigned to a preview.
 
@@ -84,24 +86,26 @@ A commit from another site's store is rejected with `SITE_PREVIEW_COMMIT_SITE_MI
 
 ### Gated previews
 
-A preview hostname can require a signed token, which the gateway accepts as a query parameter or a cookie:
+A preview hostname can require a signed bearer token, which the gateway accepts as a query parameter or a cookie.
+
+> **Keep preview tokens out of model context.** A preview token is a bearer credential. Mint it inside server-side application code or a CI job that injects it directly into a `Set-Cookie` header, secret sink, or `0600` file — never select and print `token` to stdout or read it back into an AI agent's conversation context.
 
 ```typescript
+// Server-side / CI handler only — write the minted bearer directly to Set-Cookie or a secret sink, never log it.
 const { mintSitePreviewToken } = await db.mutation
   .mintSitePreviewToken(
     { input: { siteId, target: 'redesign', targetKind: 'ref', ttlSeconds: 3600 } },
-    { select: { result: { select: { token: true, expiresAt: true } } } },
+    { select: { result: { select: { expiresAt: true } } } },
   )
   .unwrap();
-const token = mintSitePreviewToken?.result?.[0]?.token;
 
-// server-side check of a token you were handed; null when invalid or expired
+// Server-side verification of an incoming cookie/header token; null when invalid or expired
 const { verifySitePreviewToken } = await db.query
-  .verifySitePreviewToken({ siteId, token })
+  .verifySitePreviewToken({ siteId, token: incomingRequestToken })
   .unwrap();
 ```
 
-`MintSitePreviewTokenInput`: `siteId`, `target` (a preview name when `targetKind: 'ref'`, a commit id when `targetKind: 'commit'`), `targetKind?`, `ttlSeconds?` (1 – 604800, else `SITE_PREVIEW_TOKEN_TTL_INVALID`; any other `targetKind` is `SITE_PREVIEW_TOKEN_TARGET_INVALID`). The payload's `result` is a list of `{ token, expiresAt }`.
+`MintSitePreviewTokenInput`: `siteId`, `target` (a preview name when `targetKind: 'ref'`, a commit id when `targetKind: 'commit'`), `targetKind?`, `ttlSeconds?` (1 – 604800, else `SITE_PREVIEW_TOKEN_TTL_INVALID`; any other `targetKind` is `SITE_PREVIEW_TOKEN_TARGET_INVALID`). The payload's `result` is a list of `{ token, expiresAt }`. When an agent sets up a gated preview, hand off token minting to the person or CI outside chat context.
 
 ## Time travel
 

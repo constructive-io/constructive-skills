@@ -152,21 +152,23 @@ eval "$(pgpm env)"
 psql -c "SELECT datname FROM pg_database WHERE datname = 'constructive';"
 ```
 
-2. If the database does not exist or is empty, deploy it:
+2. If the database does not exist, create and deploy it (if an old local `constructive` database already exists and you intentionally want a clean reset, **confirm with the user first** before dropping it):
 ```bash
 cd /path/to/constructive-db
 eval "$(pgpm env)"
 
-# Create and deploy database
-dropdb --if-exists constructive
+# Deploy database (only run `dropdb constructive` manually after explicit user confirmation on a local dev DB)
 pgpm deploy --database constructive --createdb --yes --package constructive-services
 pgpm deploy --database constructive --yes --package constructive-local
 ```
 
-3. Restart the GraphQL server:
+3. Restart the GraphQL server safely (inspect what holds port 3000 first; stop only a verified local dev session cleanly, or ask the user before terminating any running process):
 ```bash
-# Kill current process
-lsof -ti:3000 | xargs kill -9
+# Inspect what is listening on port 3000
+lsof -i :3000
+
+# If running in the local `graphql` screen session, stop it cleanly
+screen -S graphql -X quit
 
 # Restart
 screen -dmS graphql bash -c 'cd /path/to/constructive/graphql/server && eval "$(pgpm env)" && PGDATABASE=constructive pnpm dev'
@@ -294,7 +296,7 @@ constructive server --port 3002
 constructive server --port 3002 --origin "*"
 ```
 
-Full startup command:
+Full startup command (strictly for the local, non-public admin server bound to `localhost`; never expose an admin server publicly, and always keep `API_ANON_ROLE=anonymous` on public APIs):
 
 ```bash
 screen -dmS admin-server bash -c '
@@ -302,11 +304,11 @@ screen -dmS admin-server bash -c '
   PGDATABASE=constructive \
   API_ENABLE_SERVICES=true \
   API_IS_PUBLIC=false \
-  API_ANON_ROLE=administrator \
+  API_ANON_ROLE=anonymous \
   API_ROLE_NAME=administrator \
   API_EXPOSED_SCHEMAS=metaschema_public,services_public,constructive_auth_public \
   API_META_SCHEMAS=metaschema_public,services_public,metaschema_modules_public,constructive_auth_public \
-  constructive server --port 3002 --origin "*"
+  constructive server --host 127.0.0.1 --port 3002 --origin "*"
 '
 ```
 
@@ -450,10 +452,12 @@ The most important variable is `INTERNAL_GATEWAY_DEVELOPMENT_MAP`:
 export INTERNAL_GATEWAY_DEVELOPMENT_MAP='{"send-email-link":"http://localhost:8082"}'
 ```
 
-**Step 4: Restart job-service if needed:**
+**Step 4: Restart job-service if needed (confirm before stopping an existing process):**
 
 ```bash
-pkill -f "knative-job-service"
+# Check existing job-service PID(s) before stopping
+pgrep -af "knative-job-service"
+# Stop only the verified local worker PID cleanly (SIGTERM) after confirming with the user, then start:
 cd $CONSTRUCTIVE_PATH/jobs/knative-job-service
 # Set all env vars...
 nohup node dist/run.js > /tmp/job-service.log 2>&1 &
@@ -573,13 +577,13 @@ screen -r app
 
 # Detach (without stopping service): Press Ctrl+A then D
 
-# Stop specified session
+# Stop specified session cleanly
 screen -S graphql -X quit
 screen -S app -X quit
 
-# Stop service (by port)
-lsof -ti:3000 | xargs kill  # GraphQL
-lsof -ti:3081 | xargs kill  # Next.js
+# Check which process owns a port before asking to stop it (never force-kill unknown processes)
+lsof -i :3000  # GraphQL
+lsof -i :3081  # Next.js
 ```
 
 ### Quick start commands
@@ -1174,41 +1178,27 @@ In Per-DB mode, schema names include a hash suffix, like `<db>-a65661ed-user-ide
 
 ### Solution
 
-**The `<db>-user-identifiers-public` in the documentation is a template format. Actual Per-DB schema names include a hash, so you must first run the psql query below to get the real schema name, then execute ALTER/UPDATE.**
+**The `<db>-user-identifiers-public` in documentation is a template format. Actual per-DB schema names include a hash (e.g. `<db>-a65661ed-user-identifiers-public`).**
 
-**First query the correct schema name:**
+Do **not** disable or auto-verify email verification via `ALTER TABLE` / `UPDATE` SQL. Instead:
+
+- **For real accounts in local dev:** read the confirmation link from Mailpit (`http://localhost:8025`) or have the user confirm at their terminal with `constructive signup --confirm --email <email>`.
+- **For verified local test users:** create them through the app admin plane with `constructive app members add <email> --save-password "$HOME"/test-user.pw` (stores the password outside the project with mode `0600`).
+- **For read-only local schema inspection only** (never mutate auth tables directly):
 
 ```bash
 eval "$(pgpm env)"
 
-# Find schemas containing the database name
+# Inspect the hashed schema name (read-only diagnostic)
 psql constructive -t -c "SELECT table_schema FROM information_schema.tables WHERE table_name = 'emails' AND table_schema LIKE '%<dbName>%';"
-
 # Example output: <db>-a65661ed-user-identifiers-public
-```
-
-**Then use the correct schema name to execute SQL:**
-
-```bash
-# Replace <schema> with the actual name from the query
-psql constructive -c 'ALTER TABLE "<schema>".emails ALTER COLUMN is_verified SET DEFAULT true;'
-psql constructive -c 'UPDATE "<schema>".emails SET is_verified = true;'
-```
-
-**Or use a wildcard query to get it automatically:**
-
-```bash
-# Automatically find and apply
-SCHEMA=$(psql constructive -t -c "SELECT table_schema FROM information_schema.tables WHERE table_name = 'emails' AND table_schema LIKE '%<db>%' LIMIT 1;" | tr -d ' ')
-psql constructive -c "ALTER TABLE \"$SCHEMA\".emails ALTER COLUMN is_verified SET DEFAULT true;"
-psql constructive -c "UPDATE \"$SCHEMA\".emails SET is_verified = true;"
 ```
 
 ### Verification
 
 ```bash
-psql constructive -c "SELECT is_verified FROM \"$SCHEMA\".emails;"
-# Should return true
+# Confirm the user's membership/verification status through the CLI
+constructive app members
 ```
 
 ---

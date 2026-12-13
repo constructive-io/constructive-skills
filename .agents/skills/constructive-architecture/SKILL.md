@@ -39,7 +39,7 @@ If that baseline is missing, Phase 1 is incomplete. Do not inspect internals wit
 | `http://api-<subdomain>.localhost:3000/graphql` | Per-database app (data) API | Per-database JWT |
 | `http://admin-<subdomain>.localhost:3000/graphql` | Per-database admin API | Per-database JWT |
 
-The `<subdomain>` is a platform-assigned random identifier (e.g., `b16-fatal-rose-mosquito`), **not** the database name — never derive hostnames from the app slug. Query your endpoints by `databaseId` via the SDK: `db.domain.findMany` (hostnames), `db.api.findMany` (surfaces), `db.query.resolveRoute({ requestHost })` to verify — then write the returned values into `.env` (see `constructive-secrets-config` §4.3).
+The `<subdomain>` is a platform-assigned random identifier (e.g., `b16-fatal-rose-mosquito`), **not** the database name — never derive hostnames from the app slug. Query your endpoints by `databaseId` via the SDK (`db.domain.findMany` for hostnames, `db.api.findMany` for surfaces) or `constructive endpoints --json`, and verify reachability by sending an HTTP GraphQL `{ __typename }` request with the `Host` header (route resolution is internal in `*_private` and is not exposed on public GraphQL) — then write the returned values into `.env` (see `constructive-secrets-config` §4.3).
 
 The per-database data endpoint is `api-<subdomain>` — the server routes to the correct database off the `Host` header (the path is always `/graphql`).
 
@@ -65,16 +65,17 @@ API keys are data-plane credentials: a key minted on one database authenticates 
 
 Phase 2.3 uses **TypeScript Blueprints** (`BlueprintDefinition` from `node-type-registry`) with `@constructive-io/sdk` for programmatic provisioning. Agents write typed schema modules, then run two scripts.
 
-1. Run `pnpm run create-db` — signs up via auth API, provisions database with an **explicit module list** (the `email-password` flow's module list — never `modules: ['all']`, which silently installs nothing; see gotchas.md PROVISION-001), writes credentials to `.env`.
+1. Run `pnpm run create-db` — signs up via auth API, provisions database with an **explicit module list** (the `email-password` flow's module list — never `modules: ['all']`, which silently installs nothing; see gotchas.md PROVISION-001), writes endpoints to `.env`.
 2. Run `pnpm run provision`:
-   - *(SQL only)* Configure database-level settings (`deterministic_ids`, `simple_schema_names`, `schema_use_underscores`) via `ALTER DATABASE`
+   - *(Local SQL only)* Configure database-level settings (`deterministic_ids`, `simple_schema_names`, `schema_use_underscores`) via `ALTER DATABASE`
    - Run schema modules (each defines a `BlueprintDefinition` and calls `provisionBlueprint()`)
-   - *(SQL only)* Apply post-provisioning workarounds (`auto-verify-email`, `fix-membership-defaults`) via direct SQL
-   - *(SQL only)* Reset provision-only settings (deterministic IDs)
+   - *(Local SQL only)* Reset provision-only settings (deterministic IDs)
 3. Generate schema, SDK, and CLI from the live app endpoint (Phase 2.4).
 4. Build the frontend against the generated SDK (Phase 2.5+).
 
-> Steps marked *(SQL only)* require a direct PostgreSQL connection and are included in the `provision.ts` template behind a `pgAvailable` guard. If the agent only has GraphQL API access, they are skipped automatically.
+> **Email verification & test users:** Never disable or bypass email verification with SQL. In local development, read verification emails from Mailpit (`http://localhost:8025`), confirm accounts via `constructive signup --confirm` (run by the person at their terminal), or provision verified local test users via the app admin plane (`constructive app members add` / `constructive app members defaults`).
+>
+> Steps marked *(Local SQL only)* require a direct local PostgreSQL connection and are guarded behind `pgAvailable` in the template; when only GraphQL API access is available, they are skipped automatically.
 
 The resulting app tables must live in the Constructive-managed schema family for the database, not in a custom side schema.
 

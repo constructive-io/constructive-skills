@@ -231,15 +231,18 @@ When bootstrapping a database, the first user is created as both owner and admin
 
 ```typescript
 // Bootstrap the first user (from constructive-auth)
-await db.query.signUp({
+// Always read credentials from user input or an environment variable — never hardcode literal passwords.
+await db.mutation.signUp({
   input: {
     targetDatabaseId: dbId,
-    password: 'initial-password',
+    password: process.env.BOOTSTRAP_USER_PASSWORD!,
     isAdmin: true,
     isOwner: true
   }
 }).execute();
 ```
+
+From the CLI, create accounts interactively at the person's terminal (`constructive signup --email <email>`) or pipe from an environment variable outside chat (`printf %s "$PASSWORD" | constructive signup --email <email> --password-stdin`).
 
 Subsequent users join as regular members (via sign-up or invite) and are promoted via the admin grants table as needed.
 

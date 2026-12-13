@@ -20,7 +20,11 @@ All examples use the generated **auth** ORM client (`db`). Custom mutations take
 
 ## Mint a token pair
 
+> **Keep tokens out of agent/terminal context.** In CLI and agent workflows, use `constructive agent add <name>` and `--as <name>` — the CLI mints and caches short-lived tokens automatically inside `~/.constructive/` (mode `0600`) without ever printing them. Only backend application code or out-of-context secret pipelines should select `accessToken` / `refreshToken`, writing them directly to memory, a secret store, or a `0600` file.
+
 ```typescript
+// Metadata-only example (for trusted server runtime code that needs the bearer value,
+// pass the minted tokens directly to the HTTP client or secret store — never log or echo them).
 const { mintAccessToken } = await db.mutation
   .mintAccessToken(
     {
@@ -33,8 +37,6 @@ const { mintAccessToken } = await db.mutation
     {
       select: {
         result: {
-          accessToken: true,
-          refreshToken: true,
           sessionId: true,
           principalUserId: true,
           accessExpiresAt: true,
@@ -46,7 +48,7 @@ const { mintAccessToken } = await db.mutation
   .execute()
   .unwrap();
 
-const { accessToken, refreshToken, sessionId } = mintAccessToken.result;
+const { sessionId, accessExpiresAt } = mintAccessToken.result;
 ```
 
 Generated shapes (`MintAccessTokenInput` / `MintAccessTokenRecord`):
@@ -82,15 +84,15 @@ These `auth_settings` columns live on the tenant's `app_settings_auth` row, set 
 
 ## Refresh (rotate)
 
+In server-side token managers, read the stored refresh token from your secret store (never from logs or chat) and persist the rotated pair atomically without printing either value:
+
 ```typescript
 const { refreshAccessToken } = await db.mutation
   .refreshAccessToken(
-    { input: { token: refreshToken } },
+    { input: { token: storedRefreshToken } },
     {
       select: {
         result: {
-          accessToken: true,
-          refreshToken: true,        // NEW refresh token — the old one is now dead
           sessionId: true,
           accessExpiresAt: true,
           refreshExpiresAt: true,
@@ -100,6 +102,7 @@ const { refreshAccessToken } = await db.mutation
   )
   .execute()
   .unwrap();
+// In the token-manager implementation, select accessToken/refreshToken only to pass straight into your store/client.
 ```
 
 `RefreshAccessTokenRecord` has the same fields as `MintAccessTokenRecord`.

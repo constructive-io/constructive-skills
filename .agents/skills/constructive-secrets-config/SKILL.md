@@ -124,9 +124,9 @@ under the **Post-Provision (Email Services)** sections.
   for an interactive CORS prompt (no TTY in agent/CI). Always pass `--origin "*"`. Full env-laden start
   command is in `troubleshooting.md` → *"Admin GraphQL Server (3002) hangs on startup"*.
 
-> Note the Admin server's env differs from the public hub: it runs `API_IS_PUBLIC=false`,
-> `API_ANON_ROLE=administrator`, `API_ROLE_NAME=administrator`, plus `API_ENABLE_SERVICES=true` and the
-> `API_EXPOSED_SCHEMAS` / `API_META_SCHEMAS` admin schema lists (see §4 and `troubleshooting.md`).
+> Note the Admin server's env differs from the public hub: it runs strictly on localhost with `API_IS_PUBLIC=false`,
+> `API_ANON_ROLE=anonymous`, `API_ROLE_NAME=administrator`, plus `API_ENABLE_SERVICES=true` and the
+> `API_EXPOSED_SCHEMAS` / `API_META_SCHEMAS` admin schema lists (see §4 and `troubleshooting.md`). Never elevate `API_ANON_ROLE` on any public API.
 
 ### 2.3 Don't re-host the upstream runbook
 
@@ -272,10 +272,8 @@ const apis = await db.api.findMany({
   select: { id: true, name: true, isPublished: true }
 }).execute();
 
-// Verify a hostname resolves the way the server will
-const route = await db.query.resolveRoute({
-  requestHost: hostname, requestPath: '/', requestMethod: null
-}).execute();
+// Verify a hostname resolves by sending a lightweight { __typename } POST
+// with the Host header (route resolution is internal in *_private, not a public GraphQL query).
 ```
 
 Then write the returned hostnames into the §4.2 `.env` keys.

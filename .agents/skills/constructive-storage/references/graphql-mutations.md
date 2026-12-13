@@ -1,11 +1,14 @@
 # GraphQL Mutations & Schema Reference
 
-## `requestUploadUrl` Mutation
+## `uploadFile` Mutation
+
+Each `@storageFiles` table exposes a presigned upload mutation — `uploadFile` (or per-files-table `upload<FilesType>`, such as `uploadAppFile`):
 
 ```graphql
-mutation RequestUploadUrl($input: RequestUploadUrlInput!) {
-  requestUploadUrl(input: $input) {
+mutation UploadFile($input: UploadFileInput!) {
+  uploadFile(input: $input) {
     uploadUrl      # Presigned S3 PUT URL (null if deduplicated)
+    uploadHeaders  # Required headers to send on the PUT (when present)
     fileId         # UUID for the file record
     key            # S3 object key (= SHA-256 content hash)
     deduplicated   # true if file already exists (skip the PUT)
@@ -14,7 +17,7 @@ mutation RequestUploadUrl($input: RequestUploadUrlInput!) {
 }
 ```
 
-### `RequestUploadUrlInput` Fields
+### `UploadFileInput` Fields
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -25,11 +28,12 @@ mutation RequestUploadUrl($input: RequestUploadUrlInput!) {
 | `filename` | `String` | No | Original filename (stored for display + Content-Disposition) |
 | `ownerId` | `UUID` | No | Entity ID for entity-scoped uploads. Omit for app-level storage. |
 
-### `RequestUploadUrlPayload` Fields
+### `UploadFilePayload` Fields
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `uploadUrl` | `String` | Presigned PUT URL. `null` if `deduplicated = true`. |
+| `uploadHeaders` | `JSON` | Signed headers required on the S3 PUT request (when present). |
 | `fileId` | `UUID!` | File record UUID (existing if dedup, new if fresh). Use this to link to domain tables. |
 | `key` | `String!` | S3 object key (= content hash). |
 | `deduplicated` | `Boolean!` | `true` = file with same hash already exists. Skip the PUT. |
@@ -147,7 +151,7 @@ Supports `['*']` for fully open CDN/public mode.
 ## TypeScript Types (from `graphile-presigned-url-plugin`)
 
 ```typescript
-interface RequestUploadUrlInput {
+interface UploadFileInput {
   bucketKey: string;
   ownerId?: string;
   contentHash: string;
@@ -156,8 +160,9 @@ interface RequestUploadUrlInput {
   filename?: string;
 }
 
-interface RequestUploadUrlPayload {
+interface UploadFilePayload {
   uploadUrl: string | null;
+  uploadHeaders?: Record<string, string> | null;
   fileId: string;
   key: string;
   deduplicated: boolean;

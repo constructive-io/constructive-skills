@@ -52,18 +52,22 @@ Rules of thumb:
 ```typescript
 import { createClient } from '@constructive-db/constructive-sdk';
 
+// Use the tenant API endpoint (https://api-<db>.example.com/graphql) for tenant-lane site operations
+// (provisioned with SITE_HOSTING_OVERLAY, e.g. `constructive db create <name> --with-site`).
 const db = createClient({
-  endpoint: 'https://api.example.com/graphql',
-  headers: { Authorization: `Bearer ${token}` },
+  endpoint: process.env.CONSTRUCTIVE_APP_API_ENDPOINT!,
+  headers: { Authorization: `Bearer ${process.env.CONSTRUCTIVE_APP_TOKEN!}` },
 });
 ```
 
 ## Quick start: a static site, deployed as a release
 
+Static site deploys run against the **tenant API** (provisioned with `SITE_HOSTING_OVERLAY`), via `@constructive-io/site-deploy` (`deploySite`) or `constructive app deploy` — not against the platform control-plane host (`api.example.com`).
+
 ```typescript
 import { deploySite } from '@constructive-io/site-deploy';
 
-// 1. One call: public bucket + site + web config + hostname + route.
+// 1. One call on the tenant API: public bucket + site + web config + hostname + route.
 const { sitesProvisionStaticSite } = await db.mutation
   .sitesProvisionStaticSite(
     {
@@ -78,9 +82,10 @@ const { sitesProvisionStaticSite } = await db.mutation
   .unwrap();
 const siteId = sitesProvisionStaticSite?.result?.targetSiteId!;
 
-// 2. Upload managed bytes, commit the manifest, and publish.
+// 2. Upload managed bytes, commit the manifest, and publish against the tenant API
+// (or run `constructive app deploy` from the project directory).
 const release = await deploySite({
-  api, // authenticated GraphQL executor for the endpoint exposing site upload and release
+  api, // authenticated GraphQL executor for the tenant API with SITE_HOSTING_OVERLAY
   siteId,
   databaseId,
   source: './dist',
@@ -88,7 +93,7 @@ const release = await deploySite({
 });
 ```
 
-Rollback by setting `site.activeCommitId` to an older `commitId`. Use an authenticated GraphQL executor for an endpoint that exposes both `upload<Prefix>SiteFiles` and the release mutations. If the site upload mutation is missing, deployment is unavailable on that endpoint; do not substitute generic storage uploads or write `cas/` object keys yourself. A site whose `activeCommitId` is null serves straight from the bucket root (no release). Details, previews and time travel: [static-sites.md](./references/static-sites.md), [releases-and-previews.md](./references/releases-and-previews.md).
+Rollback by setting `site.activeCommitId` to an older `commitId`. Target the tenant API endpoint that has `SITE_HOSTING_OVERLAY` enabled (exposing both `upload<Prefix>SiteFiles` and the release mutations) — the platform control-plane host does not serve tenant static site uploads. If the site upload mutation is missing, deployment is unavailable on that endpoint; do not substitute generic storage uploads or write `cas/` object keys yourself. A site whose `activeCommitId` is null serves straight from the bucket root (no release). Details, previews and time travel: [static-sites.md](./references/static-sites.md), [releases-and-previews.md](./references/releases-and-previews.md).
 
 ## Core models (tenant lane)
 
@@ -126,7 +131,7 @@ Rollback by setting `site.activeCommitId` to an older `commitId`. Use an authent
 | `db.query.resolveSiteAppLinks` | `targetSiteId` | JSON array | Exactly what the `.well-known` documents will render |
 | `db.query.sitesDeepLinkUrl` | `targetSiteId`, `linkSlug` | URL | The resolved destination of `/l/<slug>` |
 | `db.query.sitesSiteOrigin` | `targetSiteId` | origin string | The site's public origin |
-| `db.mutation.mintSitePreviewToken` | `siteId`, `target`, `targetKind?`, `ttlSeconds?` | `{ token, expiresAt }` | Signed bearer for a gated preview; the gateway accepts it as a query param or cookie |
+| `db.mutation.mintSitePreviewToken` | `siteId`, `target`, `targetKind?`, `ttlSeconds?` | `{ token, expiresAt }` | Signed bearer for a gated preview (server/CI use only; sink directly to cookie/secret store, never echo into agent context) |
 | `db.query.verifySitePreviewToken` | `siteId`, `token` | string or null | Null when the token is invalid or expired |
 
 All `input` fields are optional in the generated types; the server raises a structured error when a required one is missing.
