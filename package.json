@@ -1,0 +1,9 @@
+{
+  "name": "constructive-skills",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-skills.mjs",
+    "test": "node scripts/check-skills.mjs"
+  }
+}
