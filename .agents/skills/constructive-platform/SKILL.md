@@ -71,11 +71,11 @@ Sub-references:
 - [env-vars.md](./references/env-vars.md) — Source file locations for env vars and types
 - [env-config-file.md](./references/env-config-file.md) — Config file reference (`pgpm.json`)
 
-## CNC CLI Execution Engine
+## CNC CLI Execution Engine (`@constructive-io/cli` 10.4.0+)
 
-- Run raw GraphQL against Constructive APIs with `cnc api query` (reads) and `cnc api mutate` (changes, after approval), and find types and fields with `cnc api search` and `cnc api describe`
-- Backend contexts (`context list`, `add`, `use`, `remove`), stored in the shared Constructive store (`~/.constructive`)
-- Sign-in with `cnc login` (email and password; it makes an API key that lasts 30 days), and `whoami`, `status` and `logout`
+- Run raw GraphQL across all 16 planes (`api`, `auth`, `modules`, `agent`, `compute`, `admin`, `usage`, `storage`, `objects`, `config`, `remote`, `app`, `app-auth`, `app-admin`, `app-usage`, `app-storage`) with `cnc api query`, `cnc api mutate`, `cnc api search`, and `cnc api describe`
+- Person-managed backend contexts (`context list`, `add`, `use`, `remove`, `export`, `export-file`), stored in `~/.constructive`
+- Sign-in, account security, databases, app members, and rows (`signup --confirm`, `login`, `whoami`, `status`, `logout`, `mfa`, `password`, `account delete`, `db create --with-site`, `db codegen`, `endpoints`, `table nodes`, `app members`, `records list`)
 
 See [cnc-cli.md](./references/cnc-cli.md) for details.
 

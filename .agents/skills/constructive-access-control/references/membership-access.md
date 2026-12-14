@@ -28,10 +28,11 @@ Members join through several paths, each resulting in different initial access:
 When a user signs up, they get an app membership:
 
 ```typescript
-await db.query.signUp({
+// Pass the password from user input or an environment variable ($PASSWORD) — never hardcode a literal password.
+await db.mutation.signUp({
   input: {
     targetDatabaseId: dbId,
-    password: 'user-password'
+    password: userPassword
   }
 }).execute();
 // Creates app membership with:

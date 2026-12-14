@@ -141,8 +141,8 @@ X-Database-Id: <uuid>
 X-Meta-Schema: metaschema_public
 ```
 
-- Used for the Constructive admin UI
-- `API_ANON_ROLE=administrator` — admin users get full schema access
+- Used strictly for internal operator administration behind private network boundaries (never exposed publicly)
+- `API_ROLE_NAME=administrator` — authenticated operator sessions run with admin schema access; keep `API_ANON_ROLE=anonymous` on all public APIs
 - `API_ENABLE_SERVICES=true` — exposes the services schema for site/API management
 
 This mode is operator-only. Console Kit and feature packs receive explicit
@@ -361,7 +361,7 @@ The `cnc server` command:
 | Issue | Cause | Fix |
 |-------|-------|-----|
 | Server hangs on start | Missing `--origin` flag | Add `--origin "*"` for non-interactive mode |
-| Port already in use | Another instance running | `lsof -ti:5555 \| xargs kill -9` |
+| Port already in use | Another instance running | Inspect with `lsof -i :5555`; use another `--port` or ask the user to stop the conflicting process cleanly |
 | No schemas exposed | `API_EXPOSED_SCHEMAS` not set | Set the env var with comma-separated schema names |
 | Auth errors | Wrong role configuration | Check `API_ANON_ROLE` and `API_ROLE_NAME` |
 | Can't connect to DB | PG env vars not loaded | See `pgpm` skill (`references/env.md`) for loading database connection variables |

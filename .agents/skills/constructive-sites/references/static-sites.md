@@ -71,7 +71,7 @@ await db.siteErrorPage
 
 ## Upload content
 
-Use [`deploySite`](./releases-and-previews.md) to deploy a static build. It uses the site-scoped upload mutation, waits for the uploaded files to settle, then writes and optionally publishes the release manifest. Do not use generic `requestUploadUrl` or manually upload to `cas/` for a site release. Without an active release, a bucket-root site serves objects at their existing logical paths (such as `index.html`).
+Use [`deploySite`](./releases-and-previews.md) (`@constructive-io/site-deploy`) or `constructive app deploy` against the tenant API with `SITE_HOSTING_OVERLAY` to deploy a static build. It uses the site-scoped upload mutation, waits for the uploaded files to settle, then writes and optionally publishes the release manifest. Do not use generic `uploadFile` or manually upload to `cas/` for a site release. Without an active release, a bucket-root site serves objects at their existing logical paths (such as `index.html`).
 
 A route whose bucket has nothing uploaded yet serves 404 — the "site exists, nothing uploaded" state, not an error.
 

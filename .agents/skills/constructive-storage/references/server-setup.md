@@ -2,7 +2,7 @@
 
 ## PostGraphile Preset — Presigned URL Plugin
 
-The presigned URL plugin adds `requestUploadUrl` and the `downloadUrl` computed field.
+The presigned URL plugin adds the `uploadFile` (and per-files-table `upload<FilesType>`) presigned upload mutations and the `downloadUrl` computed field.
 
 ```typescript
 import { PresignedUrlPreset } from 'graphile-presigned-url-plugin';
@@ -145,11 +145,11 @@ COMMENT ON TABLE files IS E'@storageFiles\nStorage files table';
 ## Environment Variables
 
 ```bash
-# S3/MinIO connection
+# S3 / MinIO / RustFS connection (supply credentials via env vars or your secret manager — never hardcode defaults)
 CDN_ENDPOINT=http://localhost:9000     # S3-compatible endpoint
 AWS_REGION=us-east-1
-AWS_ACCESS_KEY=minioadmin              # MinIO default credentials
-AWS_SECRET_KEY=minioadmin
+AWS_ACCESS_KEY="${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in your environment}"
+AWS_SECRET_KEY="${S3_SECRET_KEY:?Set S3_SECRET_KEY in your environment}"
 BUCKET_NAME=my-uploads                 # Default S3 bucket name
 BUCKET_PROVIDER=minio                  # "minio" | "s3" | "gcs"
 

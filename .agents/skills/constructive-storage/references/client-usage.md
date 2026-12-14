@@ -1,25 +1,33 @@
 # Client-Side Upload Usage
 
-## `@constructive-io/upload-client`
+## `@constructive-io/upload-client` + `@constructive-io/graphql-query`
 
-The upload client wraps the entire presigned URL flow into a single function call: **hash → requestUploadUrl → PUT**.
+For orchestrated presigned uploads (**hash → `uploadFile` / `upload<FilesType>` → PUT**), combine `createStorageClient` from `@constructive-io/graphql-query` with `storageTransport` from `@constructive-io/upload-client`:
 
 ```bash
-pnpm add @constructive-io/upload-client
+pnpm add @constructive-io/upload-client @constructive-io/graphql-query
 ```
 
-### `uploadFile(options)`
+### Orchestrated Upload (`createStorageClient`)
 
 ```typescript
-import { uploadFile } from '@constructive-io/upload-client';
+import { createStorageClient } from '@constructive-io/graphql-query';
+import { storageTransport } from '@constructive-io/upload-client';
 
-const result = await uploadFile({
-  file: selectedFile,          // browser File or FileInput-compatible object
-  bucketKey: 'avatars',
+const storage = createStorageClient({
   execute: myGraphQLExecutor,  // your GraphQL client wrapper
-  onProgress: (pct) => console.log(`${pct}%`),
-  signal: abortController.signal, // optional cancellation
+  transport: storageTransport,
 });
+
+const result = await storage.upload(
+  { filesType: 'AppFile' },    // replace with your plane's GraphQL files type (or table)
+  {
+    file: selectedFile,        // browser File or FileInput-compatible object
+    bucketKey: 'avatars',
+    onProgress: (pct) => console.log(`${pct}%`),
+    signal: abortController.signal, // optional cancellation
+  },
+);
 
 // result: { fileId, key, deduplicated }
 ```
@@ -75,12 +83,12 @@ const execute: GraphQLExecutor = async (query, variables) => {
 
 ## Deduplication
 
-The upload client computes a SHA-256 hash of the file content before calling `requestUploadUrl`. This hash becomes the S3 object key.
+The upload client computes a SHA-256 hash of the file content before calling `uploadFile`. This hash becomes the S3 object key.
 
 **How it works:**
 
 1. Client computes `contentHash = SHA-256(fileBytes)` (hex-encoded, 64 chars)
-2. `requestUploadUrl` checks: does a file with this hash already exist in the target bucket?
+2. `uploadFile` checks: does a file with this hash already exist in the target bucket?
 3. **If yes** (`deduplicated = true`):
    - `uploadUrl = null` — no presigned URL is generated
    - `fileId` = the *existing* file's UUID
@@ -88,13 +96,13 @@ The upload client computes a SHA-256 hash of the file content before calling `re
 4. **If no** (`deduplicated = false`):
    - `uploadUrl` = a presigned PUT URL (default 15-minute expiry)
    - `fileId` = a *new* UUID (file record created)
-   - Client must PUT the file bytes to the presigned URL
+   - Client must PUT the file bytes to the presigned URL (forwarding any `uploadHeaders`)
 
 **Why it matters:**
 - Saves bandwidth — identical files are never uploaded twice to the same bucket
 - Saves storage — S3 stores one copy per unique content hash
 - Two users uploading the same file get the same S3 key (content-addressed)
-- The `uploadFile()` function handles this automatically — it checks `deduplicated` and skips the PUT if true
+- `storage.upload()` handles this automatically — it checks `deduplicated` and skips the PUT if true
 - No database tracking fields — enforced by `UNIQUE(bucket_id, key)` constraint
 
 ---
@@ -152,15 +160,14 @@ The client throws `UploadError` with typed error codes:
 import { UploadError } from '@constructive-io/upload-client';
 
 try {
-  await uploadFile({ ... });
+  await storage.upload({ filesType: 'AppFile' }, { file: selectedFile, bucketKey: 'avatars' });
 } catch (err) {
   if (err instanceof UploadError) {
     switch (err.code) {
       case 'HASH_FAILED':     // SHA-256 computation failed
       case 'INVALID_FILE':    // File is null/empty/invalid
       case 'GRAPHQL_ERROR':   // GraphQL mutation returned errors
-      case 'REQUEST_UPLOAD_URL_FAILED': // requestUploadUrl failed
-      case 'PUT_UPLOAD_FAILED':         // S3 PUT failed
+      case 'PUT_UPLOAD_FAILED': // S3 PUT failed
       case 'ABORTED':         // Upload cancelled via AbortSignal
     }
   }
@@ -169,17 +176,18 @@ try {
 
 ---
 
-## Manual Flow (without upload-client)
+## Manual Flow (without `createStorageClient`)
 
-If you prefer to manage the flow yourself:
+If you prefer to manage the presigned upload flow yourself:
 
 ### GraphQL Mutation
 
 ```typescript
-const REQUEST_UPLOAD_URL = `
-  mutation RequestUploadUrl($input: RequestUploadUrlInput!) {
-    requestUploadUrl(input: $input) {
+const UPLOAD_FILE = `
+  mutation UploadFile($input: UploadFileInput!) {
+    uploadFile(input: $input) {
       uploadUrl
+      uploadHeaders
       fileId
       key
       deduplicated
@@ -200,9 +208,9 @@ const contentHash = createHash('sha256')
   .update(Buffer.from(fileContent))
   .digest('hex');
 
-// 2. Request presigned URL
+// 2. Request presigned upload URL via uploadFile
 const { data } = await graphqlClient.mutate({
-  mutation: REQUEST_UPLOAD_URL,
+  mutation: UPLOAD_FILE,
   variables: {
     input: {
       bucketKey: 'public',
@@ -215,15 +223,16 @@ const { data } = await graphqlClient.mutate({
   },
 });
 
-const { uploadUrl, fileId, deduplicated } = data.requestUploadUrl;
+const { uploadUrl, uploadHeaders, fileId, deduplicated } = data.uploadFile;
 
 // 3. PUT to presigned URL (skip if deduplicated)
-if (!deduplicated) {
+if (!deduplicated && uploadUrl) {
   await fetch(uploadUrl, {
     method: 'PUT',
     headers: {
       'Content-Type': file.type,
       'Content-Length': file.size.toString(),
+      ...(uploadHeaders ?? {}),
     },
     body: file,
   });
@@ -238,7 +247,7 @@ Same flow, just add `ownerId` to the input:
 
 ```typescript
 const { data } = await graphqlClient.mutate({
-  mutation: REQUEST_UPLOAD_URL,
+  mutation: UPLOAD_FILE,
   variables: {
     input: {
       bucketKey: 'documents',

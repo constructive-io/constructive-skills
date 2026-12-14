@@ -44,7 +44,10 @@ pgpm deploy --createdb --workspace --all --yes
 ### Stopping
 
 ```bash
-# Stop and remove containers + volumes
+# Stop containers (preserves local database volumes)
+docker-compose down
+
+# Full local reset (DESTRUCTIVE: removes containers AND deletes local database volumes — confirm first)
 make down
 # OR: docker-compose down -v
 ```
@@ -58,7 +61,7 @@ make down
 | `postgres` | `postgres` | `ghcr.io/constructive-io/docker/postgres-plus:17` | 5432 | PostgreSQL database |
 | `minio` | `minio` | `minio/minio` | 9000 | S3-compatible object storage |
 
-**Postgres credentials:** `postgres` / `password` (local dev only)
+**Postgres credentials:** configure via local `.env` / `eval "$(pgpm env)"` (`PGUSER` / `PGPASSWORD`); never hardcode or commit credentials.
 
 ### Application Services (docker-compose.jobs.yml)
 
@@ -107,7 +110,8 @@ Point pgpm at a remote Postgres instance via environment variables:
 export PGHOST=remote-host.example.com
 export PGPORT=5432
 export PGUSER=postgres
-export PGPASSWORD=secure-password
+# Load PGPASSWORD from your secret manager or local untracked .env (never commit or hardcode)
+export PGPASSWORD="${PGPASSWORD:?Set PGPASSWORD from your secret store}"
 export PGDATABASE=constructive
 
 pgpm deploy --workspace --all --yes
@@ -191,7 +195,7 @@ docker build -t constructive:dev .
 | `PGHOST` | PostgreSQL host | `localhost` |
 | `PGPORT` | PostgreSQL port | `5432` |
 | `PGUSER` | PostgreSQL user | `postgres` |
-| `PGPASSWORD` | PostgreSQL password | `password` |
+| `PGPASSWORD` | PostgreSQL password (supply via env / secret store) | (none) |
 | `PGDATABASE` | Target database name | — |
 
 ### Admin vs Public API

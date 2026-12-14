@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check-skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run skills hygiene and drift checks
+        run: npm test
+      - name: Run Constructive Blocks portable contract check
+        run: node .agents/skills/constructive-blocks/scripts/check-blocks-contract.mjs

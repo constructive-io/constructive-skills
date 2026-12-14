@@ -1,6 +1,6 @@
 ---
 name: constructive-storage
-description: "Uploads, buckets, presigned URLs, file lifecycle — presigned URL flow (requestUploadUrl → PUT → downloadUrl), bucket provisioning, upload-client, public/private/entity-scoped buckets, MIME type restrictions, file size limits, and deduplication. Use when asked to 'upload files', 'add file uploads', 'configure storage', 'set up MinIO', 'presigned URLs', 'download URLs', 'bucket provisioning', or when working with storage plugins."
+description: "Uploads, buckets, presigned URLs, file lifecycle — presigned URL flow (uploadFile → PUT → downloadUrl), bucket provisioning, upload-client, public/private/entity-scoped buckets, MIME type restrictions, file size limits, and deduplication. Use when asked to 'upload files', 'add file uploads', 'configure storage', 'set up MinIO', 'presigned URLs', 'download URLs', 'bucket provisioning', or when working with storage plugins."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -27,7 +27,7 @@ Use this skill when:
 ```
 Client                    GraphQL Server              S3/MinIO
   |                            |                         |
-  |-- requestUploadUrl() ----->|                         |
+  |-- uploadFile() ----------->|                         |
   |<-- { uploadUrl, key } -----|                         |
   |                            |                         |
   |-- PUT uploadUrl + file ----|------------------------>|
@@ -40,10 +40,10 @@ Client                    GraphQL Server              S3/MinIO
 
 | Package | Purpose |
 |---------|---------|
-| `graphile-presigned-url-plugin` | `requestUploadUrl` mutation, `downloadUrl` computed field on files tables, `<col>Url(width)` / `<col>Versions` on `image` / `upload` columns |
+| `graphile-presigned-url-plugin` | `uploadFile` / `upload<FilesType>` presigned upload mutations, `downloadUrl` computed field on files tables, `<col>Url(width)` / `<col>Versions` on `image` / `upload` columns |
 | `graphile-bucket-provisioner-plugin` | Auto-provisions S3 buckets on row creation |
 | `graphile-upload-plugin` | GraphQL `Upload` scalar for stream-based uploads |
-| `@constructive-io/upload-client` | Client orchestrator: hash → requestUploadUrl → PUT |
+| `@constructive-io/upload-client` | Byte-level SHA-256 hashing, presigned PUT/GET helpers, and `storageTransport` (used with `createStorageClient` from `@constructive-io/graphql-query`: hash → `uploadFile` → PUT) |
 | `@constructive-io/bucket-provisioner` | Low-level S3 bucket provisioner (CORS, policies, lifecycle) |
 
 ## Bucket Types

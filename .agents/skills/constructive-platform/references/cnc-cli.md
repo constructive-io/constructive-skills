@@ -1,188 +1,182 @@
 ---
 name: cnc-execution-engine
-description: Run raw GraphQL against Constructive APIs, and manage backend contexts and sign-in, with the cnc (constructive) CLI. Use when asked to "run a query", "execute GraphQL", "set up an API context", "sign in from the CLI", "switch backends", or when working with Constructive GraphQL APIs from a terminal.
-compatibility: Node.js 22+, @constructive-io/cli 10.0.0
+description: Run raw GraphQL against Constructive APIs, and manage backend contexts, sign-in, MFA, passwords, databases, app members, and records with the cnc (constructive) CLI. Use when asked to "run a query", "execute GraphQL", "set up an API context", "sign in from the CLI", "switch backends", or when working with Constructive GraphQL APIs from a terminal.
+compatibility: Node.js 22+, @constructive-io/cli 10.4.0+
 metadata:
   author: constructive-io
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # CNC Execution Engine
 
-`cnc` and `constructive` are the same binary (`@constructive-io/cli`). The examples use `constructive`, as its help and its next steps do. This page covers backend contexts, sign-in and raw GraphQL. For the exact commands of the installed version, ask the CLI: `constructive --llms` lists every command, `constructive <command> --help` shows its flags and examples, and `constructive <command> --schema` prints its input as JSON Schema. To work as an agent in a project, follow [constructive-headless](../../constructive-headless/SKILL.md).
+`cnc` and `constructive` are the same binary (`@constructive-io/cli` 10.4.0+). The examples use `constructive`, as its help and next steps do. This page covers backend contexts, sign-in, account security, databases, app members, records, and raw GraphQL across all 16 planes. For the exact commands of the installed version, ask the CLI: `constructive --llms` lists every command, `constructive <command> --help` shows its flags and examples, and `constructive <command> --schema` prints its input as JSON Schema. To work as an agent in a project, follow [constructive-headless](../../constructive-headless/SKILL.md).
 
 ## When to Apply
 
 Use this page when:
-- Running a GraphQL query or mutation against a Constructive backend from a terminal
-- Adding, switching or removing backend contexts (dev, staging, prod)
-- Signing in from the command line, or checking the session
+- Running a GraphQL query or mutation against any of the 16 Constructive planes from a terminal
+- Adding, switching, exporting, or removing backend contexts (dev, staging, prod)
+- Signing up, signing in, managing MFA/passwords, or checking the session
+- Provisioning databases (`db create`, `db codegen`, `endpoints`), inspecting table nodes (`table nodes`), managing app members (`app members`), or querying rows (`records list`)
 - Finding a type or a field in the schema of a plane
 
 ## Quick Start
 
 ```bash
-# Sign in: the password is prompted on a terminal. This stores the session and makes the backend the active context.
+# Sign in at a terminal (password is prompted interactively; stores the session and activates the context)
 constructive login --api-endpoint https://api.example.com/graphql --email you@example.com
 
-# Check the backend, the account and the bound database, then run a query
+# Check the backend, account, server version, and bound database, then run a query
 constructive status
 constructive api query 'query { __typename }'
 ```
 
-From a script, the password comes from stdin, never as a flag value. An agent signs in only when the person asks it to, with the password piped from an environment variable or a file the person named.
+From a non-interactive script, passwords come from stdin (`--password-stdin`), never as a flag value. An agent runs sign-in only when asked, piping from an env var or file the person named outside conversation context (never paste passwords, links, or codes in chat).
 
 ```bash
 printf %s "$PASSWORD" | constructive login --email you@example.com --password-stdin
 ```
 
-## Contexts
+## Contexts (Person-Managed)
 
-A context is one backend: its api, auth, modules, agent and compute endpoints. Contexts are kept in the shared Constructive store (see [Store](#store)), so every Constructive program on the machine sees the same ones.
+A context is one backend: its `api`, `auth`, `modules`, `agent`, and `compute` endpoints. Contexts are kept in the shared Constructive store (see [Store](#store)).
 
-| Command | What it does |
-|---------|--------------|
-| `constructive context list` | List the contexts, each with its `status`: `complete`, `incomplete` (`missing` names the planes it lacks), `invalid` (`plane` names the endpoint that cannot be used, such as plain http to another machine) or `invalid-name`. `repair` names the command that fixes an incomplete or invalid one. |
-| `constructive context add <api-endpoint>` | Store a backend under the name of its domain (`api.example.com` is `example.com`), or under `--name`. For an api host that starts with `api.`, the other planes are derived (`auth.example.com`, …); for any other host, give each with `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint` and `--compute-endpoint`. It does not make the context active. |
-| `constructive context use <name>` | Make a context the active one |
-| `constructive context remove <name>` | Sign out of its stored session first, as `logout` does, then delete the context and the session. While agents of the person are filed under the context, it removes nothing (`context-in-use`), and its next steps remove each agent first. |
-
-Any command takes `--context <name>` to use another context for one run, without switching. A context added again under the same name is replaced and keeps its session. A context that holds a session other endpoints issued is left as it is (`context-in-use`) until you sign out of it with `logout --context <name>`.
-
-## Sign-in
+> **Person-managed:** All `context` commands always act as the person and refuse `--as`. Agents should not add, switch, or remove contexts unless the person explicitly requests it.
 
 | Command | What it does |
 |---------|--------------|
-| `constructive signup --email <email>` | Ask the backend for a new account, and store nothing: the backend emails a confirmation link, and `login` works once it is opened. `--api-endpoint` names the backend, as for `login`; the password comes from a prompt or `--password-stdin`; `--resend` only sends the confirmation email again. |
-| `constructive login --email <email>` | Sign in with email and password, make an API key that lasts 30 days, store it under the context, end the password sign-in, and make the backend the active context. `--api-endpoint` names the backend (default: `CONSTRUCTIVE_API_ENDPOINT`, else the context's); for that backend's own endpoint it signs in with every plane the `CONSTRUCTIVE_*` variables or the context give. `--password-stdin` reads the password from stdin. An account with a second factor then needs its code: a terminal asks for it, and a run without one stops with `second-factor-required` (exit 4) and the step that gives it with `--code-stdin`. A sign-in that makes no key changes nothing; at the key limit, run `logout` first or revoke a key in the app. |
-| `constructive whoami` | Show the signed-in account, asking the backend once whether it accepts the credential. Exit 4 with `signed-out` when no usable credential is stored, or the backend rejects it. |
-| `constructive status` | Show the backend, the account, the database bound to the directory, and the version the backend's server runs. It never fails for a missing piece: the data says what is missing, and `meta.next` names the command for it. |
-| `constructive logout` | Remove the stored session, then revoke its API key at the backend that issued it. When the revoke fails, a warning says so, and the key stays valid until it ends. The person's agents keep their own keys; `agent delete <name>` ends one. |
+| `constructive context list` | List stored contexts with their `status`: `complete`, `incomplete` (`missing` names missing planes), `invalid`, or `invalid-name`, plus the `repair` step. |
+| `constructive context add <api-endpoint>` | Store a backend under its domain name (`api.example.com` → `example.com`) or `--name`. Hosts starting with `api.` derive the other planes automatically; other hosts pass `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint`, and `--compute-endpoint`. Does not switch the active context. |
+| `constructive context use <name>` | Make a stored context active. |
+| `constructive context remove <name>` | Sign out of the context's stored session first, then remove it. Refuses while agents exist under the context (`context-in-use`), listing `agent delete` steps first. |
+| `constructive context export` | Read-only: print the embedded endpoints context for the bound database on stdout (`--network` or `--context` picks the network). Makes no backend request. |
+| `constructive context export-file <path>` | Planned change: write the exported endpoints context to `<path>` for a build to read. |
 
-Sign in again before the key ends: `whoami` and `status` warn when it ends within a week. No command takes a token as a flag value, and none prints a token.
+Pass `--context <name>` on any command to target another context for one run without switching.
 
-## Raw GraphQL
-
-`api query` and `api mutate` send a GraphQL document to a plane of the session backend, with the session credential.
+## Sign-in & Account Security
 
 | Command | What it does |
 |---------|--------------|
-| `constructive api query <query>` | Run a query. It only reads, so it runs at once. |
-| `constructive api mutate <query>` | Run a mutation or a subscription. It is a change: it stops (exit 3) with the plan: the endpoint, the account, each root field with its arguments, and the variables, until it is approved. |
-| `constructive api search <term>` | List the types and fields whose names hold the term, by introspection |
-| `constructive api describe <name>` | Show a type with its fields (`Database`), a field (`Database.name`), or a root field (`databases`) |
+| `constructive signup --email <email>` | Request a new account (stores nothing). The backend emails a confirmation link; `--resend` re-sends it. `--confirm` confirms without a browser: the person runs `constructive signup --confirm --email <email>` interactively at their terminal (or pipes `$LINK` and `$PASSWORD` outside chat) so links and passwords never enter model context. |
+| `constructive login --email <email>` | Sign in with email and password, mint a 30-day API key stored under the context, and activate the context. Accounts with MFA prompt for a code on a terminal, or stop with `second-factor-required` (exit 4) and accept `--code-stdin` on the next run. |
+| `constructive whoami` | Show the signed-in account (or agent under `--as`), verifying the credential with the backend and reporting email confirmation and MFA state. Exit 4 (`signed-out`) if missing or rejected. |
+| `constructive status` | Show the backend, server version (`GET /version`), account/security state, project agent binding, bound database, and app user. Never fails for a missing piece; `meta.next` names the next step. |
+| `constructive logout` | Remove the stored session and revoke its API key. Agents keep their own keys; `agent delete <name>` ends one. |
+| `constructive mfa add <email\|app>` | **Person-only at a terminal** (exit 4 `person-required` in non-interactive/agent runs): turn on email codes or an authenticator app (TOTP). |
+| `constructive mfa remove <email\|app>` | **Person-only at a terminal** (exit 4 `person-required`): turn off a second factor after verifying a code. |
+| `constructive mfa backup-codes` | **Person-only at a terminal** (exit 4 `person-required`): generate new single-use backup codes shown only on the person's terminal. |
+| `constructive password change` | Verify the current password and set a new one (two prompts on a terminal, or two stdin lines with `--password-stdin`). Ends all other sessions/keys. |
+| `constructive password reset --email <email>` | Request a password-reset email (no sign-in required). With `--confirm`, sets the new password using the emailed link and new password (person runs at their terminal or pipes outside chat). |
+| `constructive account delete` | **Destructive** planned change: emails a confirmation token on the first run and deletes the account on confirmation (`--code-stdin` in non-TTY scripts). Does not delete owned databases (listed in the plan for `db delete`). |
 
-The query is the text, `@file.graphql`, or `-` for stdin. `--variables` takes a JSON object, `@file.json` or `-`; give a secret in a variable through `-` or `@file`, never as text on the command line. `--operation-name` picks one operation of several. `--plane api|auth|modules|agent|compute` picks the plane (default: `api`); `--plane app` sends to the API of the database bound to the directory, as the user signed in to its app (`app login`). A query the backend refuses before it runs (a misspelled field, a wrong type) shows the backend's words, with the line and column.
+Sign in again before the 30-day key expires (`whoami` and `status` warn within a week). No command takes a password, token, or key as a flag value, and none prints a secret.
+
+## Databases, Schema & Endpoints
+
+| Command | What it does |
+|---------|--------------|
+| `constructive db create <name> [--with-site]` | Provision a database and bind the current directory via `.constructive/project.json`. Pass `--with-site` to include the tenant site hosting overlay (`SITE_HOSTING_OVERLAY`) alongside the database. |
+| `constructive db list` / `db status` / `db use <name-or-id>` | List owned databases, inspect the bound database, or bind an existing database to the directory. |
+| `constructive db recreate <name>` / `db delete [name-or-id]` | **Destructive:** bind a fresh empty database (`db recreate`) or permanently delete a database (`db delete`, requires password + emailed code). |
+| `constructive db codegen` | Generate the app's typed SDK in `packages/app` from the bound database's live endpoints. |
+| `constructive endpoints` | List endpoints of the bound project app (e.g. `constructive endpoints --tag role:data --json`). |
+| `constructive schema show [table]` | Show tables, fields, and access rules of the bound database. |
+| `constructive table nodes [type]` | List Data/Guard/Search/History node types a table accepts, or show the config schema of one type (e.g. `constructive table nodes DataDirectOwner`). |
+| `constructive access types [type]` / `access explain [table]` | List Authz rule types or explain stored rules, grants, RLS state, and security findings (`high`/`medium`/`low`). |
+
+## Raw GraphQL & the 16 Planes
+
+`api query`, `api mutate`, `api search`, and `api describe` target one of **16 planes** via `--plane <plane>` (default: `api`).
+
+| Category | Planes | Credential / Notes |
+|----------|--------|--------------------|
+| **Stored backend planes (5)** | `api`, `auth`, `modules`, `agent`, `compute` | Session credential (or none when signed out). Configured directly or derived from an `api.` host. |
+| **Derived backend planes (6)** | `admin` (orgs, members, invites), `usage` (plans, billing, limits), `storage` (buckets, files), `objects`, `config` (secrets), `remote` (machines) | Session credential. Derived automatically when the backend's api host starts with `api.` (`api.example.com` → `admin.example.com`, etc.). |
+| **Bound app planes (5)** | `app` (data API), `app-auth` (app user signup/signin), `app-admin` (app members, invites), `app-usage`, `app-storage` | App user sign-in (`constructive app login`) for the bound database. Under `--as <agent>`, **only `app` is allowed** — the person's app sign-in is never lent to an agent on `app-auth`, `app-admin`, `app-usage`, or `app-storage`. |
+
+Operator planes (`cluster`, `migrate`) are not exposed through the CLI.
+
+| Command | What it does |
+|---------|--------------|
+| `constructive api query <query>` | Read-only GraphQL query; runs immediately. |
+| `constructive api mutate <query>` | **Destructive** planned GraphQL mutation; shows the endpoint, account, root fields, and arguments before execution. |
+| `constructive api search <term>` | Search types and fields across reachable planes (or one `--plane`) by introspection. |
+| `constructive api describe <name>` | Describe a GraphQL type, input type, field, or root operation (`--plane` optional). |
+
+Pass `--query` and `--variables` as inline text, `@file`, or `-` (stdin); pass secrets in variables only via `@file` or `-`, never inline text. Files inside the session store are refused as input (including symlinks/hard links).
 
 ```bash
 constructive api query 'query { databases(first: 5) { nodes { id name } } }'
-constructive api query @database.graphql --variables '{"id":"550e8400-e29b-41d4-a716-446655440000"}'
 constructive api query 'query { currentUserId }' --plane auth
+constructive api search invite --plane admin
 constructive api describe Database
 
-constructive api mutate @change.graphql --dry-run   # the plan; nothing is sent
-constructive api mutate @change.graphql --approve <id>  # after the person approves the plan; the id is in meta.next
+constructive api mutate @change.graphql --dry-run
 ```
 
-## The App and Its Rows
+## The App, Members & Rows
 
-Rows belong to the app's own users, under the app's own row rules, so these commands act as a user of the app, never as your Constructive account.
+Rows belong to the app's own users under its own RLS rules, so these commands act as the app user signed in via `app login`, never as your platform account.
 
 | Command | What it does |
 |---------|--------------|
-| `constructive app login --email <email>` | Sign in to the app of the bound database with an account of the app, and keep the sign-in in the store for that database. The password comes from a prompt or `--password-stdin`. |
-| `constructive app signup --email <email>` | Add a user to the app of the bound database, a second user to test the row rules with, and store nothing: sign in as that user with `app login`, after the user opens the confirmation link when the app sends one. The account that created the database is an app user already, with the same email and password. |
-| `constructive app logout` | End the app sign-in at the app's server and remove it from the store. |
-| `constructive records add <table> --records <json>` | Add rows, after their plan. |
-| `constructive records update <table> --records <json>` | Change rows by their primary key, after their plan. |
-| `constructive records delete <table>` | Delete the rows `--rows`, `--where`, `--sample` or `--all` names, after a plan that names the exact rows and what the delete does to the rows that point at them. |
-| `constructive db delete [name-or-id]` | Delete a database of the account (the bound one by default) with everything in it. It checks your password, then asks for the code the backend emails you, on a terminal or in a second run with `--code-stdin`; the account needs email codes on. |
+| `constructive app login --email <email>` | Sign in to the bound database's app (`app-auth`) and store the app sign-in for that database (password from prompt or `--password-stdin`). |
+| `constructive app signup --email <email>` | Register a new app user (stores nothing; may require email confirmation before `app login`). |
+| `constructive app logout` | End the app sign-in and remove it from the store. |
+| `constructive app members` | List the app's members (`userId`, role, verified, approved, active) and new-member defaults (runs on `app-admin` as the app owner). |
+| `constructive app members add <email> --save-password <path>` | Create a verified test user that can sign in immediately; writes the generated password to `<path>` (mode `0600`, must be outside the project directory) or reads from `--password-stdin`. |
+| `constructive app members approve <user-id>` | Approve a pending member of the app. |
+| `constructive app members defaults [--approved] [--verified]` | Configure default `isApproved` / `isVerified` state for new app members. |
+| `constructive records list <table>` | Read rows as the signed-in app user under RLS (`--rows`, `--where`, `--limit` up to 500, `--fields`). |
+| `constructive records add <table> --records <json>` | Planned write: insert rows as the signed-in app user. |
+| `constructive records update <table> --records <json>` | Planned destructive change: update rows by primary key. |
+| `constructive records delete <table>` | Planned destructive change: delete rows selected by `--rows`, `--where`, `--sample`, or `--all`. |
 
-## Output Format
+## Output, Consent & Exit Codes
 
-A command prints text, unless `--json` asks for one JSON envelope on stdout. In text, stdout holds only the answer (after a change that makes something, such as `db create`, its ID when stdout is not a terminal), and the receipt, the plan, warnings, errors and the `Next:` block go to stderr. The envelope is `{"ok":true,"data":...,"meta":{...}}` on success, `{"ok":false,"error":{"code":...,"message":...,"hint":...},"meta":{...}}` on failure, with `error.userActionRequired` true on exit 3 and 4. `meta.next` suggests commands to run next, each by its `argv`, with `placeholders` to fill. An agent runs one only when it serves the task, and an `--approve` step only after the person approves its plan, as the step's `when` says.
+Pass `--json` for one JSON envelope on stdout: `{"ok":true,"data":...,"meta":{...}}` or `{"ok":false,"error":{"code":...,"message":...,"hint":...,"userActionRequired":...},"meta":{...}}`. Without `--json`, stdout carries only the answer (or created ID in pipes), and plans, receipts, warnings, and `Next:` steps go to stderr.
 
-On the person's own terminal a `write` applies at once with a receipt, and a `destructive` change (one that can lose data or change who may do what, such as `records delete`, `access set` or `agent grant`), or any change made `--as` an agent, shows its plan and asks. A run with no terminal, `--json`, `CI` or an agent variable (`CLAUDECODE`, `AI_AGENT` and others) never prompts: every change stops with exit 3 and its plan. `server`, `explorer` and `codegen` take their own flags and print their own output.
+- **Ordinary safe `write` changes:** `--dry-run` previews the plan and `planId`; `--approve <id>` applies that exact plan (or `--yes` when explicitly requested for safe scripted writes). On the person's interactive terminal, safe writes apply directly unless `--as` is set.
+- **Destructive changes & high-severity findings:** `destructive` operations (`db delete`, `db recreate`, `table delete`, `field delete`, `field retype`, `access set`, `api mutate`, `account delete`, `agent grant`, `agent delete`, etc.) and plans that introduce `high`-severity security findings always require the person's interactive TTY confirmation (exit 4 `person-required` in non-interactive/agent runs).
 
 | Exit | Meaning |
 |------|---------|
 | 0 | Done |
-| 1 | Failed: `error.code` says why, and `meta.next` holds the commands that help |
-| 2 | Bad or missing input (a flag, a value or a command): nothing was changed |
-| 3 | The change needs approval: nothing was changed, and the plan is in `error.details.plan`, its id in `error.details.planId` |
-| 4 | The next step needs the person: their password to sign in, the code of their second factor, or a step that only they take. `meta.next` holds that step |
-| 130 | Canceled at a prompt (nothing changed), or interrupted (Ctrl-C) |
+| 1 | Failed: `error.code` says why, and `meta.next` holds recovery steps |
+| 2 | Bad or missing input (flag, value, or command): nothing changed |
+| 3 | Approval required: nothing changed; plan is in `error.details.plan`, id in `error.details.planId` |
+| 4 | Person required (`signed-out`, `second-factor-required`, `person-required`): needs the person at their own terminal |
+| 130 | Canceled at a prompt (nothing changed) or interrupted (Ctrl-C) |
 
-## Common Workflows
+## Older cnc Commands (Pre-9.0)
 
-### Working with Multiple Backends
+Legacy 8.x `cnc` commands are removed, and `~/.cnc` is not migrated.
 
-```bash
-# Each sign-in stores its backend as a context named after its domain, and makes it active
-constructive login --api-endpoint https://api.dev.example.com/graphql --email you@example.com
-constructive login --api-endpoint https://api.example.com/graphql --email you@example.com
-constructive context list
-
-constructive context use dev.example.com
-constructive api query 'query { databases(first: 5) { nodes { id } } }'
-constructive api query 'query { databases(first: 5) { nodes { id } } }' --context example.com
-```
-
-### Scripting
-
-```bash
-#!/bin/bash
-# Query the databases of the active context and save the envelope
-constructive api query 'query { databases(first: 100) { nodes { id name createdAt } } }' --json > databases.json
-```
-
-## Older cnc Commands
-
-The older `cnc` commands are gone. Contexts and tokens stored under `~/.cnc` are not read or moved, so add each backend again.
-
-| Older command | Now |
-|---------------|-----|
-| `cnc context create <name> --endpoint <url>` | `constructive context add <api-endpoint> --name <name>`, or `constructive login --api-endpoint <url>` |
+| Older command | Current (10.4.0+) |
+|---------------|-------------------|
+| `cnc context create <name> --endpoint <url>` | `constructive context add <api-endpoint> --name <name>` or `constructive login --api-endpoint <url>` |
 | `cnc context current` | `constructive context list` or `constructive status` |
 | `cnc context delete <name>` | `constructive context remove <name>` |
-| `cnc auth set-token <token>` | `constructive login` (email and password; the CLI makes the key), or `CONSTRUCTIVE_USER_ID`, `CONSTRUCTIVE_ACCESS_TOKEN` and `CONSTRUCTIVE_API_ENDPOINT` for CI |
+| `cnc auth set-token <token>` | `constructive login` or CI env vars (`CONSTRUCTIVE_USER_ID`, `CONSTRUCTIVE_ACCESS_TOKEN`, `CONSTRUCTIVE_API_ENDPOINT`) |
 | `cnc auth status` | `constructive whoami` or `constructive status` |
 | `cnc auth logout` | `constructive logout` |
-| `cnc execute --query <q>` or `--file <path>` | `constructive api query <document>` or `constructive api mutate <document>`, with `@file` or `-` for stdin |
+| `cnc execute --query <q>` / `--file <path>` | `constructive api query <document>` / `constructive api mutate <document>` (`@file` or `-`) |
 
-## Store
+## Store & Environment Variables
 
-The store is `~/.constructive/`, or `<dir>/.constructive/` when `CONSTRUCTIVE_STASH_DIR=<dir>` is set. It holds the contexts, the active context, and the stored sessions and agent keys, in a directory that only your user can open. Change it through the commands, not by hand.
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| Not sure what is missing | `constructive status`: its data names the missing piece, and `meta.next` names the command for it |
-| `signed-out` (exit 4) | No usable credential is stored, or the backend refused it: `constructive login` again |
-| A context lacks a plane, or has an endpoint that cannot be used | `constructive context list` names the plane and the repair command |
-| `context-in-use` (exit 1) | The person runs the steps in `meta.next` (`logout --context <name>`, or `agent delete <agent> --context <name>`), then the same command again |
-| A change stopped with exit 3 | The plan is in `error.details.plan`: show it to the person, and once they approve it, run the `--approve <id>` step in `meta.next` |
-| `plan-changed` (exit 3) | The plan changed after the person saw it: show them the new plan, then run its new `--approve <id>` step |
-| `invalid-input` | Run the same command with `--schema` to see the input it takes |
-
-## Environment Variables
-
-These take the place of the stored session and context, for one run or a CI job. A variable that is wrong or missing stops every command with a message that names it.
+The shared store is `~/.constructive/` (or `<dir>/.constructive/` with `CONSTRUCTIVE_STASH_DIR=<dir>`), readable only by your OS user. Never edit it by hand or pass store paths to `--query`/`--variables`.
 
 | Variable | Description |
 |----------|-------------|
-| `CONSTRUCTIVE_API_ENDPOINT` | The backend to use; the other planes are derived from an `api.` host unless their own variable is set |
-| `CONSTRUCTIVE_AUTH_ENDPOINT`, `CONSTRUCTIVE_MODULES_ENDPOINT`, `CONSTRUCTIVE_AGENT_ENDPOINT`, `CONSTRUCTIVE_COMPUTE_ENDPOINT` | Set one plane; each needs `CONSTRUCTIVE_API_ENDPOINT` |
-| `CONSTRUCTIVE_USER_ID` and `CONSTRUCTIVE_ACCESS_TOKEN` | An account for CI; set both, with an optional `CONSTRUCTIVE_API_KEY`. They need `CONSTRUCTIVE_API_ENDPOINT`, so the credential goes only to the backend named next to it. |
-| `CONSTRUCTIVE_STASH_DIR` | Moves the store out of the home directory, for tests and isolated runs, and turns off the update check |
-
-A stored session goes only to the backend it was issued for. It never goes to a backend that `CONSTRUCTIVE_API_ENDPOINT` names, unless that variable names exactly the context's backend.
+| `CONSTRUCTIVE_API_ENDPOINT` | Backend `api` endpoint; derives sibling planes when host starts with `api.` |
+| `CONSTRUCTIVE_AUTH_ENDPOINT`, `CONSTRUCTIVE_MODULES_ENDPOINT`, `CONSTRUCTIVE_AGENT_ENDPOINT`, `CONSTRUCTIVE_COMPUTE_ENDPOINT` | Explicit per-plane overrides (require `CONSTRUCTIVE_API_ENDPOINT`) |
+| `CONSTRUCTIVE_USER_ID`, `CONSTRUCTIVE_ACCESS_TOKEN` (+ optional `CONSTRUCTIVE_API_KEY`) | CI credentials; require `CONSTRUCTIVE_API_ENDPOINT` |
+| `CONSTRUCTIVE_STASH_DIR` | Override store directory for isolated runs/tests |
 
 ## References
 
-- `constructive --llms` for the command index, `constructive <command> --help`, and `constructive <command> --schema`
-- [constructive-headless](../../constructive-headless/SKILL.md) for working as an agent with the CLI: `--as`, plans and approvals, and MCP
-- `cnc server`, `cnc explorer` and `cnc codegen`: [server-config.md](./server-config.md)
-- The CLI's README: [packages/cli](https://github.com/constructive-io/constructive/tree/main/packages/cli) in constructive-io/constructive
-- Related skill: [`constructive-codegen`](../../constructive-codegen/SKILL.md) for generating typed hooks and ORM
+- `constructive --llms` (and `--llms --json`), `constructive <command> --help`, `constructive <command> --schema`
+- [constructive-headless](../../constructive-headless/SKILL.md) — agent workflow, `--as`, Wave 5 approval rules, and MCP
+- [server-config.md](./server-config.md) — `cnc server`, `cnc explorer`, and `cnc codegen`
+- [`constructive-codegen`](../../constructive-codegen/SKILL.md) — generated hooks and ORM

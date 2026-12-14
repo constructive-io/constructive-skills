@@ -92,37 +92,54 @@ Create an API key with `accessLevel: 'read_only'` to make the entire transaction
 
 ### ORM Usage
 
-```typescript
-// Create a read-only API key
-await db.query.createApiKey({
-  input: {
-    keyName: 'my-readonly-key',
-    accessLevel: 'read_only'
-  }
-}).execute();
+When minting an API key programmatically, write the returned secret directly into a secret store or a `0600` file outside the repo — never print or log `apiKey` to stdout or into model context.
 
-// Create a normal (full access) API key
-await db.query.createApiKey({
-  input: {
-    keyName: 'my-key',
-    accessLevel: 'full_access'
-  }
-}).execute();
+```typescript
+// Create a read-only API key (store result.apiKey directly in a secret manager, never log it)
+const { createApiKey } = await db.mutation
+  .createApiKey(
+    {
+      input: {
+        keyName: 'my-readonly-key',
+        accessLevel: 'read_only'
+      }
+    },
+    { select: { result: { keyId: true, expiresAt: true } } }
+  )
+  .execute()
+  .unwrap();
+
+// Create a normal (full access) API key (select apiKey only inside server/CI code that writes directly to a secret store)
+await db.mutation
+  .createApiKey(
+    {
+      input: {
+        keyName: 'my-key',
+        accessLevel: 'full_access'
+      }
+    },
+    { select: { result: { keyId: true, expiresAt: true } } }
+  )
+  .execute()
+  .unwrap();
 ```
 
 ### CLI Usage
 
-```bash
-# Create a read-only API key
-constructive auth:create-api-key \
-  --input.keyName "my-readonly-key" \
-  --input.accessLevel "read_only"
+Use the `@constructive-io/cli` `agent` commands (which store keys in `~/.constructive/` with mode `0600` and never print plaintext keys to stdout):
 
-# Create a normal (full access) API key
-constructive auth:create-api-key \
-  --input.keyName "my-key" \
-  --input.accessLevel "full_access"
+```bash
+# Create a read-only agent principal (default: cannot change schema; prompts for password at terminal)
+constructive agent add my-readonly-agent
+
+# Configure MCP for the project in read-only mode (keeps --read-only in host MCP config)
+constructive setup agent my-readonly-agent
+
+# Explicitly grant schema write access only when approved by the person
+constructive agent add my-writer-agent --allow-schema-changes
 ```
+
+For automated scripts, pipe the person's password from an environment variable (`printf %s "$PASSWORD" | constructive agent add my-readonly-agent --password-stdin`). No CLI command prints plaintext keys; `constructive mcp --read-only` enforces read-only tool serving over MCP.
 
 ### Access Level Values
 

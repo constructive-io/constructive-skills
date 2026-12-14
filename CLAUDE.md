@@ -10,6 +10,7 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 
 | Skill | Description |
 |-------|-------------|
+| **constructive-headless** | Use the `constructive` CLI as an agent — start, Wave 5 plan/approval rules, sign-in, secrets, 16 planes, and agent rights |
 | **constructive-features** | Intent router — maps capabilities to Blocks feature packs and authoritative domain skills |
 | **constructive-blocks** | Feature packs, Console Kit, registry installation, tenant descriptors, discovery, and runtime contracts |
 | **constructive-builder** | Agent-driven tenant frontend harness — assembles and acceptance-checks Blocks against an existing workspace and already-provisioned tenant |
@@ -94,3 +95,5 @@ Optional frontmatter fields:
 - Write specific descriptions with trigger phrases so agents know when to activate
 - Include "When to Apply" section in SKILL.md
 - Provide concrete code examples, not just descriptions
+- **Targeted skill installs only:** Onboarding docs and next steps must install specific skills (`npx skills add constructive-io/constructive-skills --skill constructive-headless -y`), never a wildcard install of all skills.
+- **Run hygiene checks:** Run `node scripts/check-skills.mjs` (or `npm test`) before committing changes.

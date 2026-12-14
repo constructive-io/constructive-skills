@@ -116,7 +116,7 @@ On failure, read the message and fix the root cause — never hand-run install/c
 1. **Preflight:** `packages/app`, `packages/app/.env.local`, and `packages/app/src/graphql/sdk/app` must exist; if not, re-run `sdk-codegen` — don't patch here (`THRASH-001`).
 2. **Workspace:** the `packages/*` glob in `pnpm-workspace.yaml` already covers `packages/app`; only append an explicit entry if the glob is missing.
 3. **Install:** `pnpm install`. `ERR_PNPM_IGNORED_BUILDS` / `"pnpm" field … no longer read` warnings are benign (`PNPM-BUILDS-001`); on genuine peer-dep errors regenerate the lockfile (`rm pnpm-lock.yaml && pnpm install`), never add `--strict-peer-dependencies=false`.
-4. **Dev server on :3011** (the port is baked into the boilerplate and verify script — if taken, `lsof -ti :3011 | xargs kill -9`, never change the port):
+4. **Dev server on :3011** (the port is baked into the boilerplate and verify script — first check if port 3011 is already listening with `lsof -i :3011`; if this project's dev server is already running there, reuse it; if an unrelated process holds the port, stop and ask the user to free port 3011 or confirm an alternate port — never force-kill unknown processes):
 
 ```bash
 nohup bash -c 'cd packages/app && pnpm dev' > /tmp/next-dev.log 2>&1 &

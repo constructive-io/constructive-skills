@@ -86,30 +86,34 @@ RLS: you only ever see principals you own (`AuthzDirectOwner` on `ownerId`).
 | `db.mutation.createOrgApiKey` | Mint an API key under an org (creates/uses an org principal) | `{ apiKey, keyId, expiresAt }` |
 | `db.mutation.revokeOrgApiKey` | Revoke an org API key | `{ result }` |
 
-> **Plaintext credentials are returned exactly once.** `apiKey`, `accessToken` and `refreshToken` are never retrievable again — store them immediately. Afterwards only metadata (`keyId`, `name`, `expiresAt`, `lastUsedAt`, `revokedAt`) is queryable.
+> **Keep secrets out of model and terminal context.** Plaintext credentials (`apiKey`, `accessToken`, `refreshToken`) are returned once and must NEVER be printed, logged, or echoed into an AI agent's context. For agent credentials, prefer the CLI (`constructive agent add <name>` / `constructive agent renew <name>`), which stores keys in `~/.constructive/` (mode `0600`) and prints only metadata. When a server/CI script must handle a minted credential, write it directly to a secret store, environment variable, or `0600` file (for example, `umask 077 && ... | jq -r '...' > "$SECRET_FILE"`) without printing to stdout. Afterwards only metadata (`keyId`, `name`, `expiresAt`, `lastUsedAt`, `revokedAt`) is queryable.
 
 Custom mutations take two arguments: the variables `{ input }`, then an options object with a `select`.
 
-### Give an agent a short-lived credential (recommended)
+### Give an agent a credential (recommended: CLI or secret sink)
+
+From a terminal or agent setup, use the CLI so the key stays in the `0600` store and never enters stdout or model context:
+
+```bash
+# Person runs interactively at their terminal (or pipes $PASSWORD with --password-stdin in CI)
+constructive agent add nightly-report
+constructive status --as nightly-report
+```
+
+In backend application code that exchanges a session for a short-lived token pair, bind the credential directly into an in-memory auth client or secret store and log only non-secret metadata (`sessionId`, `accessExpiresAt`):
 
 ```typescript
-// From a human (or standing-key) session, for a principal you own
+// Server-side code only — keep tokens in memory / secret store, never print or return to model context.
 const { mintAccessToken } = await db.mutation
   .mintAccessToken(
     { input: { principalId: '<principal-user-uuid>', intent: 'nightly-report', accessTtl: { minutes: 10 } } },
-    { select: { result: { accessToken: true, refreshToken: true, sessionId: true, accessExpiresAt: true } } },
+    { select: { result: { sessionId: true, accessExpiresAt: true } } },
   )
   .execute()
   .unwrap();
 
-// Later, before accessExpiresAt: rotate (the old refresh token dies)
-const { refreshAccessToken } = await db.mutation
-  .refreshAccessToken(
-    { input: { token: mintAccessToken.result.refreshToken } },
-    { select: { result: { accessToken: true, refreshToken: true, accessExpiresAt: true } } },
-  )
-  .execute()
-  .unwrap();
+// In a token-manager wrapper that needs the bearer value internally, pass it straight to the
+// HTTP adapter or secret store (and rotate via refreshAccessToken before accessExpiresAt) without logging it.
 ```
 
 Access TTL is capped by the tenant (`auth_settings.access_token_duration`, default 15 min); refresh defaults to 30 days and the chain never outlives `max_session_chain_age` (90 days). Presenting a spent refresh token revokes the whole session tree and fails with `REFRESH_TOKEN_REUSED`. Full rules, claims (`jwt.claims.intent`, lineage) and revocation cascades: [access-tokens.md](./references/access-tokens.md).
@@ -153,7 +157,10 @@ Shipped slugs: `read-only-analyst` (all of the owner's bits, read-only, no deleg
 
 ### Create a standing API key (owner-scoped)
 
+In CLI/agent workflows, use `constructive agent add <name>` instead of minting raw keys into stdout. In trusted backend/CI provisioning code, route the returned credential directly into a vault, env var, or `0600` file without printing it:
+
 ```typescript
+// Select only metadata unless writing the credential directly to a secret store / 0600 file.
 const { createApiKey } = await db.mutation
   .createApiKey(
     {
@@ -164,13 +171,13 @@ const { createApiKey } = await db.mutation
         expiresIn: { days: 90 },       // IntervalInput; clamped to the strictest tenant/principal/org cap
       },
     },
-    { select: { result: { apiKey: true, keyId: true, expiresAt: true } } },
+    { select: { result: { keyId: true, expiresAt: true } } },
   )
   .execute()
   .unwrap();
-
-// createApiKey.result.apiKey — show/store now; you cannot read it again.
 ```
+
+In CI shell pipelines that must capture a minted key outside model context, pipe directly to a `0600` file via `jq` (`umask 077 && ... | jq -r '.data.createApiKey.result.apiKey' > "$KEY_FILE"`) and never echo the file contents.
 
 ### Create a read-only key
 
@@ -197,13 +204,13 @@ const { createOrgPrincipal } = await db.mutation
 
 const principalId = createOrgPrincipal.result; // new principal id
 
-// 2. Mint a key for it
+// 2. Mint a key for it (in trusted provisioning code, route the secret straight to a vault or 0600 file; never echo to stdout)
 const { createOrgApiKey } = await db.mutation
   .createOrgApiKey(
     {
       input: { orgId: '<org-uuid>', principalId, keyName: 'reporting-bot', accessLevel: 'read_only' },
     },
-    { select: { result: { apiKey: true, keyId: true } } },
+    { select: { result: { keyId: true, expiresAt: true } } },
   )
   .execute()
   .unwrap();

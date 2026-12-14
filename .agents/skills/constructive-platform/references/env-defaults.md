@@ -53,8 +53,8 @@ Source: `@constructive-io/graphql-types`
 {
   enableServicesApi: true,         // Services API routing enabled
   exposedSchemas: [],              // No schemas exposed by default
-  anonRole: 'administrator',      // Default anonymous role
-  roleName: 'administrator',      // Default authenticated role
+  anonRole: 'anonymous',           // Least-privilege anonymous role for public APIs
+  roleName: 'authenticated',       // Default authenticated role
   defaultDatabaseId: 'hard-coded', // Default database ID
   isPublic: true,                  // Public API mode (domain routing)
   metaSchemas: [
@@ -64,6 +64,8 @@ Source: `@constructive-io/graphql-types`
   ],
 }
 ```
+
+> **Security invariant:** On any public API (`isPublic: true`), `anonRole` (`API_ANON_ROLE`) MUST remain `'anonymous'` and `roleName` (`API_ROLE_NAME`) MUST remain `'authenticated'`. Never set `anonRole` to `'administrator'` or any elevated role on a public endpoint.
 
 ## Combined Defaults (`constructiveDefaults`)
 

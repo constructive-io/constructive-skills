@@ -30,11 +30,12 @@ const { createChildPrincipal } = await db.mutation
 
 const childPrincipalId = createChildPrincipal.result;
 
-// Give the child its own short-lived credential
+// Give the child its own short-lived credential inside server/worker code
+// (sink tokens directly to the worker's credential store/env — never echo to stdout or model context)
 const { mintAccessToken } = await db.mutation
   .mintAccessToken(
     { input: { principalId: childPrincipalId, intent: 'deploy release 4821' } },
-    { select: { result: { accessToken: true, refreshToken: true, sessionId: true } } },
+    { select: { result: { sessionId: true, accessExpiresAt: true } } },
   )
   .execute()
   .unwrap();
