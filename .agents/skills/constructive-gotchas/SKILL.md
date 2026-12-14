@@ -156,6 +156,18 @@ Blueprint fields take a structured `type` and an optional structured `default`. 
 
 Do not send a string type, raw SQL, `defaultValue`, or `default_value` in `fields[]`. For literals use JSON values (`true`, `0`, `"pending"`); for a function default use e.g. `{ "function": "now" }`. The separate `db.field.create` ORM input uses the name `defaultValue` for the same structured value.
 
+## FIELD-TYPE-002
+
+Columns, function arguments, and filters typed by the five string-backed `@pgpm/types` domains (`email`, `url`, `hostname`, `origin`, `attachment`) are served as named GraphQL scalars on `@constructive-io/graphql-server >= 5.41.0` (PostGraphile 5.3 multipass introspection):
+
+- `ConstructiveInternalTypeEmail` (+ `ConstructiveInternalTypeEmailFilter`)
+- `ConstructiveInternalTypeUrl` (+ `ConstructiveInternalTypeUrlFilter`)
+- `ConstructiveInternalTypeHostname` (+ `ConstructiveInternalTypeHostnameFilter`)
+- `ConstructiveInternalTypeOrigin` (+ `ConstructiveInternalTypeOriginFilter`)
+- `ConstructiveInternalTypeAttachment` (+ `ConstructiveInternalTypeAttachmentFilter`)
+
+Values on the wire are still plain JSON strings, and inline string literals still validate, but GraphQL operations declaring bare `$email: String!` in a position expecting `ConstructiveInternalTypeEmail` fail validation. Use the generated ORM/SDK (which wraps inputs in `$input: <Op>Input!` / `$where: <Model>Filter`) or declare the exact scalar type when running `cnc api query` / `mutate`.
+
 ## SQL-001
 
 Do not use ad hoc SQL to inspect, provision, or reverse-engineer the Constructive platform, and never disable email verification or alter auth tables with SQL.
