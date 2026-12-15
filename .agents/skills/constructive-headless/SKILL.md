@@ -19,10 +19,10 @@ Stay in the CLI. Do not call the backend by hand, query its database, or read th
 
 ## What only the person does
 
-- **The backend.** When `status` says `backend none chosen`, ask for the api GraphQL endpoint. Never guess one.
+- **The backend & sign-in.** When `status` says `backend none chosen`, ask for the api GraphQL endpoint; never guess one. Passing `--api-endpoint <url>` to `constructive login` creates and activates the context in one step (`context add <url> --use` also activates without signing in). Use `constructive login --api-endpoint <url> --browser` for Google/SSO accounts (always run by the person in their terminal — non-interactive `--browser` exits 4 `person-required`).
 - **Passwords, codes and links.** Never ask the person to paste a password, MFA code, confirmation link/token, or key into chat. After `signup`, ask them to open the emailed link or run `constructive signup --confirm --email <email>` at their own terminal (or supply secrets via an env var or file outside conversation context).
 - **A second factor.** The person runs `mfa add|remove|backup-codes` in their own terminal. Never do it for them.
-- **Exit 4 (`person-required` / `signed-out`).** The step needs the person at their terminal. Run a sign-in step only once if they gave a password via an env var or file; otherwise hand them the interactive command **without `--password-stdin`** and include the exact project directory (`cd <project-dir> && constructive ...`), then stop.
+- **Exit 4 (`person-required` / `signed-out` / `app-signed-out`).** The step needs the person at their terminal. Run a sign-in step only once if they gave a password via an env var or file; otherwise hand them the interactive command **without `--password-stdin`** and include the exact project directory (`cd <project-dir> && constructive ...`), then stop.
 
 ## Approval and Wave 5 consent
 
@@ -41,8 +41,8 @@ Every change has a plan (`--dry-run` shows the plan and id; running without appr
 ## Fast-App building (Next.js, Vite, TanStack + static deploy)
 
 - **Frameworks, schema & blueprints:** `constructive app frameworks` (`nextjs` default, `vite` for Vite + React Router, `tanstack` for Vite + TanStack Router), `constructive app spec-schema` (bundled fallback, never missing), and `constructive app blueprints` (`agent`, `agentic_crm`, `data_room`, `fundraise`).
-- **Build A-to-Z (zero-config):** `constructive app init [--framework nextjs|vite|tanstack]` (checks Node >= 22.19 and `pnpm` loudly; auto-fetches and caches the template when `--archive` / `CONSTRUCTIVE_TEMPLATE_DIR` are omitted) -> `constructive app plan --spec @app-spec.json` -> `constructive app apply --spec @app-spec.json [--framework ...]` (scaffolds, provisions DB with static site hosting enabled, applies blueprint, runs codegen + `gen:resources`).
-- **Verify, doctor & deploy:** `constructive app verify --build` (typecheck + ephemeral Next.js/Vite route/CDP check + static build to `out/` or `dist/`), `constructive app doctor` (CORS + storage origins), and `constructive app deploy` (auto-detects `out/` or `dist/`, immutable CAS static publish + live HTTP 200 check; requires `app login` as owner).
+- **Build A-to-Z (zero-config):** `constructive app init [--framework nextjs|vite|tanstack]` (checks Node >= 22.19 and `pnpm` loudly; auto-fetches and caches the template when `--archive` / `CONSTRUCTIVE_TEMPLATE_DIR` are omitted) -> `constructive app plan --spec @app-spec.json` -> `constructive app apply --spec @app-spec.json [--framework ...]` in an **unbound** directory (scaffolds, provisions a `--with-site` DB automatically, applies blueprint, runs codegen + `gen:resources`). Never run bare `constructive db create` without `--with-site` before `app apply` (or recreate with `constructive db recreate <name> --with-site`).
+- **App owner sign-in, verify, doctor & deploy:** Sign in to the app as its owner with `constructive app login --email <email>` (or `constructive app login --browser` in a terminal for Google/SSO accounts without a password; required before `app deploy` and used by `app verify` for authenticated CDP checks; on exit 4 `app-signed-out`, hand the interactive `app login` command to the person). Then run `constructive app verify --build` (typecheck + ephemeral Next.js/Vite route/CDP check + static build to `out/` or `dist/`), `constructive app doctor` (CORS + storage origins), and `constructive app deploy` (auto-detects `out/` or `dist/`, immutable CAS static publish + live HTTP 200 check).
 
 ## Safety rules
 
