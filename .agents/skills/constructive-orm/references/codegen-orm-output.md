@@ -53,9 +53,9 @@ All TypeScript types including:
 
 - Entity interfaces (e.g. `User`, `Database`, `Table`, `Field`, `Policy`)
 - Provision types (e.g. `SecureTableProvision`, `RelationProvision`, `Blueprint`)
-- Filter types (e.g. `StringFilter`, `UUIDFilter`, `JSONFilter`)
+- Filter types (e.g. `StringFilter`, `UUIDFilter`, `JSONFilter`, and domain scalar filters such as `ConstructiveInternalTypeEmailFilter` / `ConstructiveInternalTypeUrlFilter`)
 - Input types for mutations (e.g. `CreateUserInput`, `UpdateTableInput`)
-- Enum types and custom scalar types
+- Enum types and custom scalar types (string-backed `@pgpm/types` domain scalars `ConstructiveInternalType{Email,Url,Hostname,Origin,Attachment}` map to `string` in TypeScript while preserving their GraphQL scalar names on the wire)
 
 ### select-types.ts
 
