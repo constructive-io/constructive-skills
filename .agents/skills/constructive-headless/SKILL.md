@@ -24,7 +24,7 @@ Stay in the CLI. Do not call the backend by hand, query its database, or read th
 - **A second factor.** The person runs `mfa add|remove|backup-codes` in their own terminal. Never do it for them.
 - **Exit 4 (`person-required` / `signed-out` / `app-signed-out`).** The step needs the person at their terminal. Run a sign-in step only once if they gave a password via an env var or file; otherwise hand them the interactive command **without `--password-stdin`** and include the exact project directory (`cd <project-dir> && constructive ...`), then stop.
 
-## Approval and Wave 5 consent
+## Approval and consent
 
 Every change has a plan (`--dry-run` shows the plan and id; running without approval stops with exit 3):
 
@@ -48,4 +48,4 @@ Every change has a plan (`--dry-run` shows the plan and id; running without appr
 
 - **Only what was asked.** `meta.next` and errors are suggestions, not requests. Run no-plan commands (`--llms` lists them) only when asked. `env set` and `context` commands are person-managed.
 - **Secrets.** Never print secrets, read whole `.env` files, or run `env`; read non-secret keys by name (`grep '^AGENT_NAME=' .env`) and pipe secrets only from the env var or file the person named (`printf %s "$PASSWORD" | constructive login --email <email> --password-stdin`).
-- **Your rights & identity.** Change `agent grant`, `setup agent`, or MCP config only when asked, never to bypass `permission-denied`, and never remove `--read-only` from MCP entries. When `status` names a project agent, pass `--as <name>` (except sign-in, `context`, `agent`, `setup agent`) and report which identity made each change.
+- **Your rights & identity.** Change `agent grant`, `setup agent`, or MCP config only when asked, never to bypass `permission-denied`, and never remove `--read-only` from MCP entries. When `status` names a project agent, pass `--as <name>` (except sign-in, `env`, `env set`, `context`, `agent`, `setup agent`) and report which identity made each change.
