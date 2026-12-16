@@ -45,9 +45,11 @@ A context is one backend: its `api`, `auth`, `modules`, `agent`, and `compute` e
 
 | Command | What it does |
 |---------|--------------|
+| `constructive env` | Show the active backend environment (including any `CONSTRUCTIVE_API_ENDPOINT` override) and list stored contexts plus available profiles from `environments.json` / `localnet`. |
+| `constructive env set <target> [--name <alias>]` | Save and activate a backend environment in one step (`example.com`, `https://app.example.com`, `https://api.example.com/graphql`, `localnet`, a stored context, or an `environments.json` profile) so later commands need no `--api-endpoint`. Warns if `CONSTRUCTIVE_API_ENDPOINT` is set in the shell. |
 | `constructive context list` | List stored contexts with their `status`: `complete`, `incomplete` (`missing` names missing planes), `invalid`, or `invalid-name`, plus the `repair` step. |
-| `constructive context add <api-endpoint>` | Store a backend under its domain name (`api.example.com` → `example.com`) or `--name`. Hosts starting with `api.` derive the other planes automatically; other hosts pass `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint`, and `--compute-endpoint`. Does not switch the active context. |
-| `constructive context use <name>` | Make a stored context active. |
+| `constructive context add <api-endpoint> [--use]` | Store a backend under its domain name (`api.example.com` → `example.com`) or `--name`. Hosts starting with `api.` derive the other planes automatically; other hosts pass `--auth-endpoint`, `--modules-endpoint`, `--agent-endpoint`, and `--compute-endpoint`. Pass `--use` to activate immediately. |
+| `constructive context use <name>` | Make a context active (also resolves `localnet`, `environments.json` profiles, and bare domains automatically). |
 | `constructive context remove <name>` | Sign out of the context's stored session first, then remove it. Refuses while agents exist under the context (`context-in-use`), listing `agent delete` steps first. |
 | `constructive context export` | Read-only: print the embedded endpoints context for the bound database on stdout (`--network` or `--context` picks the network). Makes no backend request. |
 | `constructive context export-file <path>` | Planned change: write the exported endpoints context to `<path>` for a build to read. |
@@ -59,7 +61,7 @@ Pass `--context <name>` on any command to target another context for one run wit
 | Command | What it does |
 |---------|--------------|
 | `constructive signup --email <email>` | Request a new account (stores nothing). The backend emails a confirmation link; `--resend` re-sends it. `--confirm` confirms without a browser: the person runs `constructive signup --confirm --email <email>` interactively at their terminal (or pipes `$LINK` and `$PASSWORD` outside chat) so links and passwords never enter model context. |
-| `constructive login --email <email>` | Sign in with email and password, mint a 30-day API key stored under the context, and activate the context. Accounts with MFA prompt for a code on a terminal, or stop with `second-factor-required` (exit 4) and accept `--code-stdin` on the next run. |
+| `constructive login --email <email>` / `login --browser` | Sign in with email and password (or through the system browser for Google/SSO accounts via `--browser`), mint a 30-day API key stored under the context, and activate the context. Non-interactive `--browser` exits 4 (`person-required`). Accounts with MFA prompt on a terminal or stop with `second-factor-required` (exit 4) and accept `--code-stdin` on the next run. |
 | `constructive whoami` | Show the signed-in account (or agent under `--as`), verifying the credential with the backend and reporting email confirmation and MFA state. Exit 4 (`signed-out`) if missing or rejected. |
 | `constructive status` | Show the backend, server version (`GET /version`), account/security state, project agent binding, bound database, and app user. Never fails for a missing piece; `meta.next` names the next step. |
 | `constructive logout` | Remove the stored session and revoke its API key. Agents keep their own keys; `agent delete <name>` ends one. |
@@ -121,7 +123,7 @@ Rows belong to the app's own users under its own RLS rules, so these commands ac
 
 | Command | What it does |
 |---------|--------------|
-| `constructive app login --email <email>` | Sign in to the bound database's app (`app-auth`) and store the app sign-in for that database (password from prompt or `--password-stdin`). |
+| `constructive app login --email <email>` / `app login --browser` | In a bound project directory, sign in to the bound database's app (`app-auth`) and store the app sign-in for that database (password from prompt / `--password-stdin`, or `--browser` in a terminal for Google/SSO database owners via `mintTenantOwnerHandoff`). |
 | `constructive app signup --email <email>` | Register a new app user (stores nothing; may require email confirmation before `app login`). |
 | `constructive app logout` | End the app sign-in and remove it from the store. |
 | `constructive app members` | List the app's members (`userId`, role, verified, approved, active) and new-member defaults (runs on `app-admin` as the app owner). |
