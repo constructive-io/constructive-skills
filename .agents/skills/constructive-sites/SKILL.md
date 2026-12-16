@@ -62,7 +62,7 @@ const db = createClient({
 
 ## Quick start: a static site, deployed as a release
 
-Static site deploys run against the **tenant API** (provisioned with `SITE_HOSTING_OVERLAY`, e.g., `constructive db create <name> --with-site` or `constructive app apply`), via `@constructive-io/site-deploy` (`deploySite`) or `constructive app deploy` — not against the platform control-plane host (`api.example.com`). For CLI deploys (`constructive app deploy`), sign in to the bound database's app auth plane from the bound project directory first with `constructive app login --email <email>` (or `constructive app login --browser` for Google/SSO accounts).
+Static site deploys run against the **tenant API** (provisioned with `SITE_HOSTING_OVERLAY`, e.g., `constructive db create <name> --with-site` or `constructive app apply`), via `@constructive-io/site-deploy` (`deploySite`) or `constructive app deploy` — not against the platform control-plane host (`api.example.com`). For CLI deploys (`constructive app deploy`), sign in to the bound database's app auth plane from the bound project directory using a stored context (env-var-only sessions exit 2 `invalid-input`) first with `constructive app login --email <email>` (or `constructive app login --browser` for Google/SSO accounts on a standard `api.<domain>` -> `app.<domain>` host grid).
 
 ```typescript
 import { deploySite } from '@constructive-io/site-deploy';

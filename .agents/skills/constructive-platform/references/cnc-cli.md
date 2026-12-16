@@ -1,7 +1,7 @@
 ---
 name: cnc-execution-engine
 description: Run raw GraphQL against Constructive APIs, and manage backend contexts, sign-in, MFA, passwords, databases, app members, and records with the cnc (constructive) CLI. Use when asked to "run a query", "execute GraphQL", "set up an API context", "sign in from the CLI", "switch backends", or when working with Constructive GraphQL APIs from a terminal.
-compatibility: Node.js 22+, @constructive-io/cli 10.6.0+
+compatibility: Node.js 22.19.0+, @constructive-io/cli 10.7.0+
 metadata:
   author: constructive-io
   version: "2.1.0"
@@ -9,7 +9,7 @@ metadata:
 
 # CNC Execution Engine
 
-`cnc` and `constructive` are the same binary (`@constructive-io/cli` 10.6.0+). The examples use `constructive`, as its help and next steps do. This page covers backend contexts, sign-in, account security, databases, app members, records, and raw GraphQL across all 16 planes. For the exact commands of the installed version, ask the CLI: `constructive --llms` lists every command, `constructive <command> --help` shows its flags and examples, and `constructive <command> --schema` prints its input as JSON Schema. To work as an agent in a project, follow [constructive-headless](../../constructive-headless/SKILL.md).
+`cnc` and `constructive` are the same binary (`@constructive-io/cli` 10.7.0+, Node.js 22.19.0+). The examples use `constructive`, as its help and next steps do. This page covers backend contexts, sign-in, account security, databases, app members, records, and raw GraphQL across all 16 planes. For the exact commands of the installed version, ask the CLI: `constructive --llms` lists every command, `constructive <command> --help` shows its flags and examples, and `constructive <command> --schema` prints its input as JSON Schema. To work as an agent in a project, follow [constructive-headless](../../constructive-headless/SKILL.md).
 
 ## When to Apply
 
@@ -61,7 +61,7 @@ Pass `--context <name>` on any command to target another context for one run wit
 | Command | What it does |
 |---------|--------------|
 | `constructive signup --email <email>` | Request a new account (stores nothing). The backend emails a confirmation link; `--resend` re-sends it. `--confirm` confirms without a browser: the person runs `constructive signup --confirm --email <email>` interactively at their terminal (or pipes `$LINK` and `$PASSWORD` outside chat) so links and passwords never enter model context. |
-| `constructive login --email <email>` / `login --browser` | Sign in with email and password (or through the system browser for Google/SSO accounts via `--browser`), mint a 30-day API key stored under the context, and activate the context. Non-interactive `--browser` exits 4 (`person-required`). Accounts with MFA prompt on a terminal or stop with `second-factor-required` (exit 4) and accept `--code-stdin` on the next run. |
+| `constructive login --email <email>` / `login --browser` | Sign in with email and password (or through the system browser for Google/SSO accounts via `--browser`, which requires a standard `api.<domain>` → `app.<domain>` host grid plus an enabled identity provider and native handoff on the backend), mint a 30-day API key stored under the context, and activate the context. Non-interactive `--browser` exits 4 (`person-required`). Accounts with MFA prompt on a terminal or stop with `second-factor-required` (exit 4) and accept `--code-stdin` on the next run. |
 | `constructive whoami` | Show the signed-in account (or agent under `--as`), verifying the credential with the backend and reporting email confirmation and MFA state. Exit 4 (`signed-out`) if missing or rejected. |
 | `constructive status` | Show the backend, server version (`GET /version`), account/security state, project agent binding, bound database, and app user. Never fails for a missing piece; `meta.next` names the next step. |
 | `constructive logout` | Remove the stored session and revoke its API key. Agents keep their own keys; `agent delete <name>` ends one. |
@@ -123,7 +123,7 @@ Rows belong to the app's own users under its own RLS rules, so these commands ac
 
 | Command | What it does |
 |---------|--------------|
-| `constructive app login --email <email>` / `app login --browser` | In a bound project directory, sign in to the bound database's app (`app-auth`) and store the app sign-in for that database (password from prompt / `--password-stdin`, or `--browser` in a terminal for Google/SSO database owners via `mintTenantOwnerHandoff`). |
+| `constructive app login --email <email>` / `app login --browser` | Requires a bound project directory **and a stored context** (env-var-only sessions exit 2 `invalid-input`): signs in to the bound database's app (`app-auth`) and stores the app sign-in for that database (password from prompt / `--password-stdin`, or `--browser` in a terminal for Google/SSO database owners via `mintTenantOwnerHandoff` — requires the same `api.<domain>` → `app.<domain>` host grid, enabled provider, and native handoff as `login --browser`). |
 | `constructive app signup --email <email>` | Register a new app user (stores nothing; may require email confirmation before `app login`). |
 | `constructive app logout` | End the app sign-in and remove it from the store. |
 | `constructive app members` | List the app's members (`userId`, role, verified, approved, active) and new-member defaults (runs on `app-admin` as the app owner). |
@@ -155,7 +155,7 @@ Pass `--json` for one JSON envelope on stdout: `{"ok":true,"data":...,"meta":{..
 
 Legacy 8.x `cnc` commands are removed, and `~/.cnc` is not migrated.
 
-| Older command | Current (10.6.0+) |
+| Older command | Current (10.7.0+) |
 |---------------|-------------------|
 | `cnc context create <name> --endpoint <url>` | `constructive context add <api-endpoint> --name <name>` or `constructive login --api-endpoint <url>` |
 | `cnc context current` | `constructive context list` or `constructive status` |
