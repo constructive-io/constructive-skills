@@ -19,7 +19,7 @@ Stay in the CLI. Do not call the backend by hand, query its database, or read th
 
 ## What only the person does
 
-- **The backend & sign-in.** When `status` says `backend none chosen`, ask for the api GraphQL endpoint; never guess one. Passing `--api-endpoint <url>` to `constructive login` creates and activates the context in one step (`context add <url> --use` also activates without signing in). Use `constructive login --api-endpoint <url> --browser` for Google/SSO accounts (always run by the person in their terminal — non-interactive `--browser` exits 4 `person-required`).
+- **The backend & sign-in.** Run `constructive env` to see the active environment and available profiles. Switch once with `constructive env set <domain-or-name>` (accepts `example.com`, `https://app.example.com`, `https://api.example.com/graphql`, `localnet`, a stored context, or a profile from `environments.json`; optional `--name <alias>`), so subsequent `login`/`status`/`db`/`app` commands need no `--api-endpoint`. Never guess a backend domain when `status` says `backend none chosen` — ask the person. Use `constructive login --browser` for Google/SSO accounts (always run by the person in their terminal — non-interactive `--browser` exits 4 `person-required`).
 - **Passwords, codes and links.** Never ask the person to paste a password, MFA code, confirmation link/token, or key into chat. After `signup`, ask them to open the emailed link or run `constructive signup --confirm --email <email>` at their own terminal (or supply secrets via an env var or file outside conversation context).
 - **A second factor.** The person runs `mfa add|remove|backup-codes` in their own terminal. Never do it for them.
 - **Exit 4 (`person-required` / `signed-out` / `app-signed-out`).** The step needs the person at their terminal. Run a sign-in step only once if they gave a password via an env var or file; otherwise hand them the interactive command **without `--password-stdin`** and include the exact project directory (`cd <project-dir> && constructive ...`), then stop.
@@ -46,6 +46,6 @@ Every change has a plan (`--dry-run` shows the plan and id; running without appr
 
 ## Safety rules
 
-- **Only what was asked.** `meta.next` and errors are suggestions, not requests. Run no-plan commands (`--llms` lists them) only when asked. `context` commands are person-managed.
+- **Only what was asked.** `meta.next` and errors are suggestions, not requests. Run no-plan commands (`--llms` lists them) only when asked. `env set` and `context` commands are person-managed.
 - **Secrets.** Never print secrets, read whole `.env` files, or run `env`; read non-secret keys by name (`grep '^AGENT_NAME=' .env`) and pipe secrets only from the env var or file the person named (`printf %s "$PASSWORD" | constructive login --email <email> --password-stdin`).
 - **Your rights & identity.** Change `agent grant`, `setup agent`, or MCP config only when asked, never to bypass `permission-denied`, and never remove `--read-only` from MCP entries. When `status` names a project agent, pass `--as <name>` (except sign-in, `context`, `agent`, `setup agent`) and report which identity made each change.
