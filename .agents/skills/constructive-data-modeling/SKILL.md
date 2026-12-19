@@ -211,6 +211,27 @@ await db.relationProvision.create({
 }).execute();
 ```
 
+### A relation between two tenant-owned tables must be scoped
+
+A foreign key only checks that the referenced row exists. A row's write policy
+checks that row's own owner column, not the rows it points at. So when both
+tables carry the same owner column (`entity_id`, `owner_id`, a parent id), a
+member of one org can save a row that points at another org's row if they know
+its id.
+
+Declare the relation in a blueprint with `scope_fields` naming the shared
+column(s). The platform then adds a hidden composite key so the database refuses
+the mismatch on create and update, and the API field names stay the same. See
+[Scoped relations](../constructive-blueprints/references/blueprint-definition-format.md#scoped-relations).
+
+- Set `scope_fields` on every `RelationBelongsTo` whose two tables share an
+  owner column. Customer tables are not scoped automatically, because relating
+  rows across owners can be intentional.
+- Leave it off only when the target is shared reference data (no owner column)
+  or the cross-owner link is intended.
+- `scope_fields` is a blueprint relation field; `db.relationProvision.create`
+  does not take it.
+
 ## Constraints
 
 Primary keys, unique constraints, foreign keys, and check constraints via
