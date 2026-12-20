@@ -110,7 +110,6 @@ See [node-reference.md](./references/node-reference.md), generated from the regi
 
 ## Cross-References
 
-- **Authoring & verifying authz policies (`cnc verify-authz`):** [`constructive-blueprint-authoring`](../constructive-blueprint-authoring/SKILL.md)
 - **Security policies on tables:** [`constructive-security`](../constructive-security/SKILL.md)
 - **Entity types in blueprints:** [`constructive-entities`](../constructive-entities/SKILL.md)
 - **Data modeling (tables, fields, relations):** [`constructive-data-modeling`](../constructive-data-modeling/SKILL.md)
