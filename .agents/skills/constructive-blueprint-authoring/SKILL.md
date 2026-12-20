@@ -52,7 +52,7 @@ Exit codes:
 |-------|----------------|--------------|
 | **Static Policy Analysis** | Compiles every user table's `(role, privilege, phase)` policy bucket into a boolean AST and verifies 6 security invariants. | No |
 | **Proof Certificate** | Verifies canonical JSON SHA-256 integrity (`CERT1`) and confirms `definitionSha256` matches the current blueprint (`CERT_DIGEST_MISMATCH`). | No |
-| **Live Catalog Cross-Check** | Runs Safegres against live `pg_policy`, `relrowsecurity`, and effective role grants (`CERT2`, `CERT3`, `CERT4`). | Yes (`--live`) |
+| **Live Catalog Cross-Check** | Parses live `pg_policy` expressions with `pgsql-parser` and checks `relrowsecurity`, policy ASTs, and effective role grants via Safegres (`CERT2`–`CERT6`). | Yes (`--live`) |
 
 ## Safe Blueprint Policy Patterns
 
@@ -179,8 +179,10 @@ Every user-defined table must declare at least one policy. System tables provisi
 | `CERT1` | Certificate | `critical` | Certificate schema, SHA-256 digest, or `verified` status is invalid. Regenerate `verification-certificate.json`. |
 | `CERT_DIGEST_MISMATCH` | Certificate | `critical` | Blueprint changed after the certificate was emitted (`definitionSha256` mismatch). Re-emit the certificate for the current blueprint. |
 | `CERT2` | Live (`--live`) | `critical` | Certified table is missing or has RLS disabled in PostgreSQL. Re-apply the blueprint so RLS is enabled. |
-| `CERT3` | Live (`--live`) | `high` | Certified `(table, role, privilege, phase)` lacks a matching `pg_policy` clause. Re-deploy blueprint policies. |
+| `CERT3` | Live (`--live`) | `high` | Certified `(table, role, privilege, phase)` lacks a valid, parseable `pg_policy` clause. Re-deploy blueprint policies. |
 | `CERT4` | Live (`--live`) | `high` | Table grants an effective RLS privilege to a role not attested in the certificate. Revoke the extra grant or pass `--ignore-role` for expected owner roles. |
+| `CERT5` | Live (`--live`) | `critical` | Matching `pg_policy` clause is trivially permissive (`USING (true)` / `WITH CHECK (true)`) when the certificate does not attest `allowUnconditional: true`. Re-deploy the compiled scoped predicate. |
+| `CERT6` | Live (`--live`) | `high` | Matching `pg_policy` clause passes a table column into a function call (e.g. `is_org_member(organization_id)`), forcing per-row evaluation instead of Constructive's inline `col = ANY (ARRAY(SELECT ... WHERE actor_id = (SELECT ...)))` InitPlan predicate. Author policies via Authz nodes rather than hand-written per-row helper functions. |
 
 ## Related Skills
 
