@@ -82,7 +82,7 @@ Use `AuthzEntityMembership` for org-wide reads/creates and `AuthzMemberOwner` fo
             "$type": "AuthzEntityMembership",
             "privileges": ["select", "insert"],
             "data": {
-              "membership_type": "org",
+              "membership_type": 2,
               "entity_field": "organization_id"
             }
           },
@@ -90,7 +90,7 @@ Use `AuthzEntityMembership` for org-wide reads/creates and `AuthzMemberOwner` fo
             "$type": "AuthzMemberOwner",
             "privileges": ["update", "delete"],
             "data": {
-              "membership_type": "org",
+              "membership_type": 2,
               "entity_field": "organization_id",
               "owned_by_field": "owner_id"
             }
@@ -104,17 +104,18 @@ Use `AuthzEntityMembership` for org-wide reads/creates and `AuthzMemberOwner` fo
 
 ### 2. Child Table Inheriting Parent Organization Scope
 
-For child tables without a direct `organization_id` column, use `AuthzRelatedEntityMembership` or `AuthzRelatedMemberOwner` so tenant isolation follows the foreign key to the parent table:
+For child tables without a direct `organization_id` column, use `AuthzRelatedEntityMembership` or `AuthzRelatedMemberOwner` so tenant isolation follows the foreign key (`entity_field`) to the parent table (`obj_schema`, `obj_table`, `obj_field`):
 
 ```json
 {
   "$type": "AuthzRelatedEntityMembership",
   "privileges": ["select", "insert", "update", "delete"],
   "data": {
-    "membership_type": "org",
-    "entity_field": "organization_id",
-    "related_table": "contacts",
-    "related_field": "contact_id"
+    "entity_field": "contact_id",
+    "membership_type": 2,
+    "obj_schema": "app_public",
+    "obj_table": "contacts",
+    "obj_field": "organization_id"
   }
 }
 ```
@@ -146,7 +147,7 @@ Permissive policies on the same `(table, role, privilege)` are combined with **O
 ```json
 // BAD — triggers CROSS_TENANT_OR_LEAK
 "policies": [
-  { "$type": "AuthzEntityMembership", "privileges": ["select"], "data": { "membership_type": "org" } },
+  { "$type": "AuthzEntityMembership", "privileges": ["select"], "data": { "membership_type": 2, "entity_field": "organization_id" } },
   { "$type": "AuthzDirectOwner", "privileges": ["select"], "data": { "owned_by_field": "owner_id" } }
 ]
 ```
