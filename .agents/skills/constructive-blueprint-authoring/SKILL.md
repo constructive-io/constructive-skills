@@ -182,7 +182,7 @@ Every user-defined table must declare at least one policy. System tables provisi
 | `CERT3` | Live (`--live`) | `high` | Certified `(table, role, privilege, phase)` lacks a valid, parseable `pg_policy` clause. Re-deploy blueprint policies. |
 | `CERT4` | Live (`--live`) | `high` | Table grants an effective RLS privilege to a role not attested in the certificate. Revoke the extra grant or pass `--ignore-role` for expected owner roles. |
 | `CERT5` | Live (`--live`) | `critical` | Matching `pg_policy` clause is trivially permissive (`USING (true)` / `WITH CHECK (true)`) when the certificate does not attest `allowUnconditional: true`. Re-deploy the compiled scoped predicate. |
-| `CERT6` | Live (`--live`) | `high` | Matching `pg_policy` clause passes a table column into a function call (e.g. `is_org_member(organization_id)`), forcing per-row evaluation instead of Constructive's inline `col = ANY (ARRAY(SELECT ... WHERE actor_id = (SELECT ...)))` InitPlan predicate. Author policies via Authz nodes rather than hand-written per-row helper functions. |
+| `CERT6` | Live (`--live`) | `high` | Matching `pg_policy` clause passes a table column into a function call (e.g. `is_org_member(organization_id)`), forcing per-row evaluation instead of an indexable inline predicate. Author policies via Authz nodes rather than hand-written per-row helper functions. |
 
 ## Related Skills
 
