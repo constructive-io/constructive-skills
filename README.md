@@ -26,7 +26,7 @@ Never install every skill with a wildcard selector — targeted installs keep ag
 
 ## Available Skills
 
-Skills are organized into 34 focused skills. Every skill has a `SKILL.md`, with references and executable helpers where useful.
+Skills are organized into 35 focused skills. Every skill has a `SKILL.md`, with references and executable helpers where useful.
 
 | Skill | Description |
 |-------|-------------|
@@ -35,6 +35,7 @@ Skills are organized into 34 focused skills. Every skill has a `SKILL.md`, with 
 | `constructive-blocks` | Constructive Blocks — feature packs, Console Kit, registry installation, tenant descriptors, capability discovery, and runtime contracts |
 | `constructive-builder` | Agent-driven tenant frontend harness — assembles and acceptance-checks Blocks against an existing app workspace and already-provisioned tenant |
 | `constructive-blueprints` | Declarative schema definition — blueprints, node type registry, presets |
+| `constructive-blueprint-authoring` | Secure blueprint authoring and instant authz proof feedback with `cnc verify-authz` (static invariants, proof certificates, live Safegres checks) |
 | `constructive-auth` | Identity, login, sessions, MFA, devices, auth settings |
 | `constructive-principals` | Scoped identities for API keys, agents, and service accounts |
 | `constructive-security` | Authorization — the registry Authz nodes (`AuthzHumanOnly` among them), RLS, grants, and storage policies. |
