@@ -15,7 +15,6 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 | **constructive-blocks** | Feature packs, Console Kit, registry installation, tenant descriptors, discovery, and runtime contracts |
 | **constructive-builder** | Agent-driven tenant frontend harness — assembles and acceptance-checks Blocks against an existing workspace and already-provisioned tenant |
 | **constructive-blueprints** | Declarative schema definition — blueprints, node type registry, module presets |
-| **constructive-blueprint-authoring** | Secure blueprint authoring and instant authz proof feedback with `cnc verify-authz` (static invariants, proof certificates, live Safegres checks) |
 | **constructive-auth** | Identity, login, sessions, MFA, devices, auth settings, service settings |
 | **constructive-principals** | Scoped sub-identities for API keys and agents — create/scope/revoke via the SDK ORM, read-only keys, org scoping |
 | **constructive-security** | Authorization — the registry Authz nodes (`AuthzHumanOnly` among them), RLS, grants, storage policies |
