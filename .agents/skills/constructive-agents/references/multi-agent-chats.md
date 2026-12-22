@@ -67,7 +67,7 @@ mutation CreateAgent($databaseId: UUID!) {
 }
 ```
 
-`config` is optional JSON: `model`, `tools` (the only tools it may use) and `excludeTools`. An agent with a `personaId` takes what it leaves empty from the persona.
+`config` is optional JSON: `model`, `tools` (the only tools it may use) and `excludeTools`. An agent with a `personaId` takes what it leaves empty from the persona. An agent with no `model` runs on the thread's.
 
 ### Add it to a thread
 
@@ -167,7 +167,7 @@ const graphId = await runs.ensureGraph(databaseId, 'start-agent'); // 'resume-ag
 await runs.start({ graphId, threadId, prompt, repo, harnessBundle, agentId: reviewerId });
 ```
 
-`CHAT_ASSISTANT` as the `agentId` addresses the thread's own assistant. A cloud run for an agent that is not active in the thread is refused.
+`CHAT_ASSISTANT` as the `agentId` addresses the thread's own assistant. A cloud run for an agent that is not active in the thread is refused, and the next message can go to another agent.
 
 With nobody addressed, whoever spoke last answers. So a reply to an agent's question reaches that agent.
 
