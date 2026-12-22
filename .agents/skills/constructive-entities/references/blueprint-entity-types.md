@@ -198,6 +198,8 @@ The `agents` field provisions an `agent_module` for the entity type — creating
 | `has_plans` | boolean | `false` | Provision an `agent_plan` table for workflow plans with ordered tasks and approval gates. When true, tasks belong to plans (`plan_id NOT NULL`) instead of directly to threads. Hierarchy: thread → plan → task |
 | `has_resources` | boolean | `false` | Provision a unified `agent_resource` table (kind: skill/knowledge/convention) with auto-chunking (ProcessChunks) and vector embeddings |
 | `has_agents` | boolean | `false` | Provision `agent` + `agent_persona` tables for agent registry and templates. Implies `has_resources`. |
+| `has_participants` | boolean | `false` | Provision `agent_thread_participant`, the agents that share a thread with its assistant, and `max_handoffs` on threads. Requires `has_agents`. See [multi-agent chats](../../constructive-agents/references/multi-agent-chats.md) |
+| `max_handoffs` | integer | `4` | How often the agents of a new thread may hand over the turn before one must answer the user. `0` turns handoffs off. Read only with `has_participants` |
 | `resources` | array | `null` | Resource configuration array: `[{ dimensions, chunk_size, chunk_overlap, chunk_strategy }]`. Defaults: 768d, 1000 chunk, 200 overlap, paragraph strategy |
 | `api_name` | string | `'agent'` | GraphQL API target to expose agent tables on |
 
