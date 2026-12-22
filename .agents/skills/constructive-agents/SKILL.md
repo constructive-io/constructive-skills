@@ -111,39 +111,48 @@ Split text into chunks and embed each chunk:
 }}
 ```
 
-## App AI Chat (Agentic Server & Inference Billing)
+## App AI Chat & Embeddings (Agentic Server & Inference Billing)
 
-When adding an AI chat or "chat with our database" feature to a Constructive frontend app:
+When adding an AI chat, "chat with our database", or semantic search / embeddings to a Constructive frontend app:
 
 - **UI shape:** Use a compact floating popover pinned to the bottom-right corner so the assistant stays reachable across every screen of the app (only use a full-page route when the user asks for a dedicated chat-first app).
-- **Agent module:** Persist conversations in the Constructive agent module's threads and messages (`agent_thread` / `agent_message`, or `org_agent_thread` / `org_agent_message` on org-scoped blueprints). If the database does not have the agent module provisioned yet, install the `agent` blueprint and regenerate the typed SDK before wiring the UI.
-- **Route through the Constructive agentic server — never direct browser provider calls:** The Constructive GraphQL server mounts the stateful agentic REST router on the app's own API origin (`appEndpoint` with `/graphql` stripped), authenticated with the signed-in user's Bearer token (`Authorization: Bearer <token>`). Never call Anthropic, OpenAI, or Gemini directly from the browser, and never prompt end users to paste a provider API key.
-- **Org-scoped vs personal inference billing:** Select the route from the active workspace context so Constructive checks quota (`429` when exceeded), records usage, and logs `inference_log` against the right billable entity:
+- **Agent module:** Persist conversations in the Constructive agent module's threads and messages (`agent_thread` / `agent_message`, or `org_agent_thread` / `org_agent_message` on org-scoped blueprints) registered via `agent_module` on an entity scope (such as `org`). Load existing threads and messages through the generated typed SDK (`db`), never raw GraphQL.
+- **Route through the Constructive agentic server — never direct browser provider calls:** The Constructive GraphQL server mounts the stateful agentic REST router (`createAgenticRouter()`) on the app's own API origin, exposed as `runtimeConfig.agenticEndpoint` (per-environment typed JSON config — never hardcode domains), authenticated with the signed-in user's Bearer token (`Authorization: Bearer <token>`). Never call Anthropic, OpenAI, or Gemini directly from the browser, and never prompt end users to paste a provider API key.
+- **Org-scoped vs personal inference & embedding billing:** Select the route from the active workspace context so Constructive checks quota (`429` when exceeded), records usage, and logs `inference_log` against the right billable entity (`billing_module` + `inference_log_module` on the database serving the request — works for both platform orgs on the platform DB and tenant orgs on tenant DBs):
 
-| Billing context | Create thread | Send / stream message | Billed entity |
-|---|---|---|---|
-| **Organization selected** (`entity_id = activeOrgId`) | `POST /v1/orgs/:entity_id/threads` | `POST /v1/orgs/:entity_id/threads/:thread_id/messages` | Selected organization |
-| **Personal / no org selected** | `POST /v1/threads` | `POST /v1/threads/:thread_id/messages` | Signed-in user (`user_id` from JWT) |
+| Billing context | Create thread | Send / stream message | Generate embeddings | Billed entity |
+|---|---|---|---|---|
+| **Organization selected** (`entity_id = activeOrgId`) | `POST /v1/orgs/:entity_id/threads` | `POST /v1/orgs/:entity_id/threads/:thread_id/messages` | `POST /v1/orgs/:entity_id/embed` | Selected organization |
+| **Personal / no org selected** | `POST /v1/threads` | `POST /v1/threads/:thread_id/messages` | `POST /v1/embed` | Signed-in user (`user_id` from JWT) |
 
 ```typescript
-const apiOrigin = appEndpoint.replace(/\/graphql\/?$/, '');
-const base = activeOrgId ? `${apiOrigin}/v1/orgs/${activeOrgId}/threads` : `${apiOrigin}/v1/threads`;
+const base = runtimeConfig.agenticEndpoint;
+const threadsBase = activeOrgId ? `${base}/v1/orgs/${activeOrgId}/threads` : `${base}/v1/threads`;
+const embedUrl = activeOrgId ? `${base}/v1/orgs/${activeOrgId}/embed` : `${base}/v1/embed`;
 
 // 1. Create a thread (persisted in agent_thread / org_agent_thread under RLS)
-const thread = await fetch(base, {
+const thread = await fetch(threadsBase, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
   body: JSON.stringify({ mode: 'ask', title: 'Database assistant' }),
 }).then((r) => r.json());
 
 // 2. Send a message & stream SSE response (persists turns + bills inference)
-const res = await fetch(`${base}/${thread.id}/messages`, {
+const res = await fetch(`${threadsBase}/${thread.id}/messages`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
   body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], stream: true }),
 });
 // SSE frames: data: {"choices":[{"delta":{"content":"..."}}]} ... data: [DONE]
 // Handle HTTP 429 (Token quota exceeded) as a billing/quota notice.
+
+// 3. Generate query embeddings for semantic search (bills embedding tokens)
+const embedRes = await fetch(embedUrl, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+  body: JSON.stringify({ input: searchQuery }),
+}).then((r) => r.json());
+// embedRes.data[0].embedding -> pass as vector to db.<model>.findMany({ where: { vectorEmbedding: { vector, metric: 'COSINE' } } })
 ```
 
 Read existing threads and messages through the generated typed SDK (`db.agentThread` / `db.agentMessage` or `db.orgAgentThread` / `db.orgAgentMessage`), show the active billing context (organization name vs Personal) in the popover header, and reload threads when the user switches organizations.
