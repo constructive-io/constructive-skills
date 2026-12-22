@@ -1,6 +1,6 @@
 ---
 name: constructive-agents
-description: "AI — agent module, LLM providers, RAG pipelines, embeddings, agentic-kit multi-provider client, Search* blueprint nodes (SearchUnified, SearchVector), ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks. Use when asked to 'add AI search', 'build RAG pipeline', 'embedding worker', 'agentic-kit', 'LLM integration', 'Ollama', 'Anthropic', 'OpenAI', 'file embedding', 'image embedding', 'chunking', 'SearchUnified', 'SearchVector', 'multiplayer agents', 'shared agents', 'multi-agent', 'agent_id', or when working with AI features in blueprints."
+description: "AI — agent module, LLM providers, RAG pipelines, embeddings, agentic-kit multi-provider client, Search* blueprint nodes (SearchUnified, SearchVector), ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks. Use when asked to 'add AI search', 'build RAG pipeline', 'embedding worker', 'agentic-kit', 'LLM integration', 'Ollama', 'Anthropic', 'OpenAI', 'file embedding', 'image embedding', 'chunking', 'SearchUnified', 'SearchVector', 'multiplayer agents', 'shared agents', 'multi-agent', 'agent handoff', 'agents talking to each other', 'has_participants', 'agent_id', or when working with AI features in blueprints."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -20,6 +20,7 @@ Use this skill when:
 - Integrating LLM providers via agentic-kit (Ollama, Anthropic, OpenAI)
 - Understanding the embedding worker pipeline
 - Configuring multiplayer (shared) agent modules
+- Putting several agents in one chat, or deciding whether to
 - Working with multi-agent attribution
 
 ## Architecture
@@ -220,6 +221,10 @@ When `has_agents` is enabled, `agent_messages` includes an `agent_id` FK. This a
 - Tasks are attributed via `actor_id`
 - Agent personas define system prompts, model config, and linked resources
 
+### One Agent or Several
+
+By default a thread has one assistant. With `has_agents` and `has_participants`, its owner can add named agents that take turns in the same thread and hand it to each other, up to `max_handoffs` times per message (default 4). See [multi-agent-chats.md](./references/multi-agent-chats.md) for both setups, the GraphQL, and how people and agents address each other.
+
 ### Adding Behaviors to the Module's Tables
 
 The module generates its own tables, so a blueprint adds behavior to them by referencing the module rather than re-declaring a table by name — realtime on messages, history on threads, vector search on resources:
@@ -231,7 +236,7 @@ The module generates its own tables, so a blueprint adds behavior to them by ref
 }
 ```
 
-`table` is the role (`thread`, `message`, `task`, `prompts`, `plan`, `agent`, `persona`, `resource`), and `scope` is required when the tenant holds the module at more than one scope. See [Referencing a module-generated table](../constructive-blueprints/references/blueprint-definition-format.md#referencing-a-module-generated-table).
+`table` is the role (`thread`, `message`, `task`, `prompts`, `plan`, `agent`, `persona`, `resource`, `participant`), and `scope` is required when the tenant holds the module at more than one scope. See [Referencing a module-generated table](../constructive-blueprints/references/blueprint-definition-format.md#referencing-a-module-generated-table).
 
 ### Module Capabilities
 
@@ -246,6 +251,7 @@ The agent module auto-registers these capabilities on install:
 
 | File | Content |
 |------|---------|
+| [multi-agent-chats.md](./references/multi-agent-chats.md) | One agent or several in a thread: module settings, roster GraphQL, addressing and handoffs |
 | [agentic-kit.md](./references/agentic-kit.md) | Multi-provider LLM client reference |
 | [rag-pipeline.md](./references/rag-pipeline.md) | RAG pipeline patterns and examples |
 
