@@ -17,6 +17,15 @@ Member assigned "Editor" profile
 - A member can have at most **one profile** per scope (but can also have direct grants on top)
 - Admins and owners always have full capabilities regardless of profile
 
+### Permissions vs. Trust Levels (`kind = 'permission'` vs. `kind = 'level'`)
+
+The capabilities catalog holds two distinct kinds of entries that share the same bitmask:
+
+- **`kind = 'permission'`** — ordinary admin-assigned authority (e.g. `read_files`, `write_files`, `manage_billing`). These belong in profiles, new-member capability defaults, and direct grants.
+- **`kind = 'level'`** — evidence-earned trust-ladder state (e.g. `level.reachable`, earned by verifying email, phone, or captcha). These are derived automatically from `level_grants` and **cannot** be assigned in profiles, defaults, or direct grants (the database rejects them with `CAPABILITY_NOT_ASSIGNABLE`).
+
+When building Access profile or permission picker UIs, filter assignable checkboxes to `kind !== 'level'` and display `kind === 'level'` entries as read-only trust levels. See [`constructive-events` → trust-ladders.md](../../constructive-events/references/trust-ladders.md) for how trust levels are earned and revoked.
+
 ## Enabling Profiles
 
 Profiles are enabled per entity type. You must explicitly opt in.
