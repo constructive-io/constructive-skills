@@ -64,6 +64,7 @@ Entity-scoped buckets are provisioned via `has_storage: true` on entity types �
 | [graphql-mutations.md](./references/graphql-mutations.md) | GraphQL mutation reference for uploads |
 | [server-setup.md](./references/server-setup.md) | Server-side plugin configuration |
 | [file-columns.md](./references/file-columns.md) | `image` / `upload` columns on your own tables — default image versions, `processing`, `<col>Url(width)` / `<col>Versions` |
+| [file-artifacts.md](./references/file-artifacts.md) | `ProcessArtifact` and `<files>_artifacts` — descriptions, OCR, transcripts and other text made from a file, read through the SDK and searched through the file's chunks |
 
 ## Cross-References
 
