@@ -17,9 +17,9 @@ Every Authz node of the registry, in name order: who one policy lets in, its par
 | [`AuthzDirectOwnerAny`](#authzdirectownerany) | Anyone whose id is in one of the row's listed owner columns gets access, with no check on team or app membership. |
 | [`AuthzEntityMembership`](#authzentitymembership) | Members of the team named in the row get access; a team is an organization or another kind of group. |
 | [`AuthzFilePath`](#authzfilepath) | People a file or folder has been shared with get access, even people outside the team, while the share is valid. |
-| [`AuthzHumanOnly`](#authzhumanonly) | A limit: only a person signed in as themselves passes, not an agent key with its own identity. |
 | [`AuthzMemberList`](#authzmemberlist) | People whose id is listed in a list column of the row get access. |
 | [`AuthzMemberOwner`](#authzmemberowner) | Only the person whose id is in the row's owner column, and only while they are a member of the team named in the row. |
+| [`AuthzNoPrincipal`](#authznoprincipal) | A limit: a call made with a principal identity of its own does not pass. |
 | [`AuthzNotReadOnly`](#authznotreadonly) | A limit: members of the row's team who are read-only cannot pass; it is meant to sit on top of the policy that grants access. |
 | [`AuthzOrgHierarchy`](#authzorghierarchy) | People above or below the row's person in the organization's reporting chart get access. |
 | [`AuthzPeerOwnership`](#authzpeerownership) | Anyone who shares a team with the person who owns the row gets access. |
@@ -310,7 +310,7 @@ Members of the team named in the row get access; a team is an organization or an
 
 - Only active members count: approved and not banned or disabled (app members must also be verified). New app members start unapproved unless the app changes its defaults.
 - On create and update, the row can only name a team the person belongs to.
-- Read-only members pass this policy. The platform adds a block on them only when it builds the table with this policy, grants to change rows and the team kind given as a number (2 or more); with entity_type, or for a policy added on its own, add AuthzNotReadOnly as a limit.
+- Read-only members pass this policy on its own. When the platform builds a table or replaces its rules with this policy, it adds a restrictive AuthzNotReadOnly limit for the table's write grants; for a policy added on its own without write grants, add AuthzNotReadOnly as a limit.
 - The team kind must be a number or entity_type: a number written as text is refused when the policy is built.
 - Every person also has an organization of their own (its id is their user id), so any active member of the app passes for rows that name it.
 
@@ -349,26 +349,6 @@ People a file or folder has been shared with get access, even people outside the
 
 - It reaches people outside the team on purpose. A membership check that every policy must also pass would cut them off.
 - It reads another table as the person, so only the rows of that table the person can see count.
-
-## AuthzHumanOnly
-
-A limit: only a person signed in as themselves passes, not an agent key with its own identity.
-
-**Parameters**
-
-No parameters.
-
-**Use when**
-
-- Sensitive changes only a person may make, such as creating agent credentials, as a limit on top of the policy that grants access.
-
-**Avoid when**
-
-- As the policy that grants access: it does not check the row.
-
-**Risks**
-
-- Used on its own as a grant, it lets every person signed in as themselves reach every row.
 
 ## AuthzMemberList
 
@@ -436,6 +416,27 @@ Only the person whose id is in the row's owner column, and only while they are a
 - The check compares the column with the signed-in identity. An agent key with its own identity is not the person who made the key, so it does not reach that person's rows, and a row it creates must name the agent.
 - Every person also has an organization of their own (its id is their user id), so any active member of the app passes for rows that name it.
 
+## AuthzNoPrincipal
+
+A limit: a call made with a principal identity of its own does not pass.
+
+**Parameters**
+
+No parameters.
+
+**Use when**
+
+- A write callers acting as a separate principal must not make, as a limit on top of the policy that grants access.
+
+**Avoid when**
+
+- As the policy that grants access: it does not check the row.
+- As proof that a person is present: an agent driving a person's own session passes.
+
+**Risks**
+
+- Used on its own as a grant, it lets every session with no principal of its own reach every row.
+
 ## AuthzNotReadOnly
 
 A limit: members of the row's team who are read-only cannot pass; it is meant to sit on top of the policy that grants access.
@@ -479,7 +480,7 @@ People above or below the row's person in the organization's reporting chart get
 | `anchor_field` | string (a column) |  | yes | Field referencing the user (e.g., owner_id) |
 | `max_depth` | integer |  |  | Optional max depth to limit visibility |
 
-**Written by the backend:** `sprt_schema`, `sprt_table`. A rule you write leaves them out.
+**Written by the backend:** `sprt_schema`, `sprt_table`, `protected_table_name`. A rule you write leaves them out.
 
 **Use when**
 
@@ -622,6 +623,8 @@ People whose id is listed in a list column of a related row get access.
 **Rules**
 
 - Give `owned_table_id`, or `owned_schema` and `owned_table`.
+
+**Written by the backend:** `protected_table_name`. A rule you write leaves them out.
 
 **Use when**
 

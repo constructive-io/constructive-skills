@@ -52,6 +52,7 @@ Every node of the registry except the Authz nodes, by family and in name order: 
 | [`SearchTrgm`](#searchtrgm) | `tables[].nodes[]` | no |
 | [`SearchUnified`](#searchunified) | `tables[].nodes[]` | yes |
 | [`SearchVector`](#searchvector) | `tables[].nodes[]` | yes |
+| [`ProcessArtifact`](#processartifact) | `tables[].nodes[]` | no |
 | [`ProcessChunks`](#processchunks) | `tables[].nodes[]` | yes |
 | [`ProcessCustom`](#processcustom) | `tables[].nodes[]` | no |
 | [`ProcessExtraction`](#processextraction) | `tables[].nodes[]` | yes |
@@ -193,8 +194,9 @@ Adds entity reference for organization/group scoping. Enables AuthzEntityMembers
 |---|---|---|---|---|
 | `entity_field_name` | string (a column) | `"entity_id"` |  | Column name for entity ID |
 | `include_id` | boolean | `true` |  | If true, also adds a UUID primary key column with auto-generation |
-| `include_user_fk` | boolean | `true` |  | If true, adds a foreign key constraint from entity_id to the users table |
+| `include_user_fk` | boolean | `true` |  | If true, adds a foreign key constraint from entity_id to the entity type's table: the users table, or the table of the type named by entity_type. A column that already has a foreign key keeps it. |
 | `create_index` | boolean | `true` |  | If true, creates a B-tree index on the entity column |
+| `entity_type` | string |  |  | Membership scope of a provisioned entity type (e.g. 'data_room') whose own table the entity column references. Omit for scopes whose entities are users (e.g. 'org'). |
 
 ### DataFileRef
 
@@ -381,7 +383,7 @@ Adds a boolean lock column and guards mutations while a row is locked, so infras
 | `lock_field` | string (a column) | `"locked"` |  | Boolean column holding the lock state |
 | `events` | "UPDATE" or "DELETE"[] | `["DELETE"]` |  | Which DML events are guarded while the row is locked. INSERT is not lockable — a row cannot be locked before it exists. |
 | `enforcement` | "step_up" or "block" | `"step_up"` |  | How a guarded verb is stopped while locked. step_up requires recent strong verification (needs a provisioned user_auth_module); block refuses the verb outright with ROW_LOCKED until unlocked. |
-| `step_up_type` | "password" or "mfa" or "fresh_auth" or "password_or_mfa" | `"fresh_auth"` |  | Verification method satisfying the step-up requirement, for the guarded verbs in step_up mode and for clearing the lock |
+| `step_up_type` | string | `"fresh_auth"` |  | The attribute a recent proof must carry, for the guarded verbs in step_up mode and for clearing the lock. An attribute is a row of step_up_attributes in the target database, as for GuardStepUp. |
 | `guard_unlock` | boolean | `true` |  | Require step-up to change the lock column itself, so a locked row cannot be quietly unlocked and then deleted. Redundant (and therefore skipped) in step_up mode when UPDATE is already guarded. |
 | `protect_fields` | string (a column)[] | `[]` |  | For a guarded UPDATE, restrict the guard to changes touching these columns. Empty guards the whole row. |
 | `default_locked` | boolean | `false` |  | Initial value of the lock column for new rows |
@@ -667,7 +669,7 @@ Adds a CHECK constraint that validates a column value is one of an allowed set (
 
 ### CheckOwnedRelation
 
-Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row, proven through a link table that carries the owner (owner_scope, owner_key) — typically a catalog projection that must never be referenced structurally. Creates one BEFORE INSERT OR UPDATE trigger enforcing the declared arity over the pointers and requiring every pointer that is set to resolve to a same-owner row, so it covers belongs-to / has-one / has-many (key on the row being written) and has-and-belongs-to-many (both keys on the junction row, arity all). Visibility/publication flags are never an authorization input.
+Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row (and optionally satisfying target-row conditions). Supports two proof modes: "catalog" (default), proving ownership through a link table carrying (owner_scope, owner_key), and "direct", proving ownership and target conditions directly against the target table (e.g. metaschema_public.* catalog pointers or cross-tier tables) via BEFORE INSERT and BEFORE UPDATE (WHEN DISTINCT) triggers.
 
 **In a blueprint:** in `tables[].nodes[]`, as `{ "$type": "CheckOwnedRelation", "data": { … } }`. `data` is required.
 
@@ -675,13 +677,15 @@ Declares that typed pointer columns may only reference rows owned by the same sc
 
 | Parameter | Type | Default | Required | What it does |
 |---|---|---|---|---|
-| `link_schema_name` | string |  | yes | Schema holding the link tables the ownership is proven through |
-| `owner_scope` | string |  | yes | Scope that owns the referencing rows; matched against the link row's owner_scope (e.g. database, platform) |
-| `owner_key_field_name` | string (a column) |  |  | Column on the referencing table carrying its scope key, matched against the link row's owner_key. NULL for a global scope, whose owner key is NULL by construction |
-| `pointers` | object[] |  | yes | Typed pointer columns to guard, each resolved through its own link table |
+| `proof_mode` | "catalog" or "direct" | `"catalog"` |  | How pointer admissibility is proven: "catalog" (default) resolves through a registered link table; "direct" queries the target table directly with optional scope-key equality and target_conditions |
+| `link_schema_name` | string |  |  | Schema holding the link tables the ownership is proven through (required in catalog mode) |
+| `owner_scope` | string |  |  | Scope that owns the referencing rows; matched against the link row's owner_scope in catalog mode (e.g. database, platform) |
+| `owner_key_field_name` | string (a column) |  |  | Column on the referencing table carrying its scope key, matched against the link row's owner_key (catalog mode) or target_scope_field_name (direct mode). NULL for a global scope |
+| `allow_system` | boolean | `false` |  | Direct mode only: when true, jwt_public.current_role_type() = 'system' bypasses the guard (e.g. internal provisioning linking private schemas) |
+| `pointers` | object[] |  | yes | Typed pointer columns to guard, each resolved through its link table (catalog mode) or target table (direct mode) |
 | `arity` | "exactly_one" or "all" or "any" | `"exactly_one"` |  | How many pointers a row must set: exactly_one for a polymorphic target (route → api OR site OR bucket), all for a junction/join row of a has-and-belongs-to-many relation (and for a mandatory belongs-to), any for optional pointers that are only checked when set |
 | `required_error` | string | `"OWNED_RELATION_TARGET_REQUIRED"` |  | Error code raised when the arity rule over the pointers is violated |
-| `denied_error` | string | `"OWNED_RELATION_TARGET_NOT_OWNED"` |  | Error code raised when the target is not owned by the referencing row owner |
+| `denied_error` | string | `"OWNED_RELATION_TARGET_NOT_OWNED"` |  | Error code raised when the target is not owned by the referencing row owner or fails target_conditions |
 | `trigger_function_schema` | string |  |  | Schema the guard trigger function is created in; defaults to the table schema |
 | `trigger_function_name` | string |  |  | Guard trigger function name; defaults to tg_<table>_owned_relation_guard |
 | `trigger_name` | string |  |  | Guard trigger name; defaults to <table>_owned_relation_guard |
@@ -810,6 +814,29 @@ Adds a vector embedding column with HNSW or IVFFlat index for similarity search.
 | `chunks` | object |  |  | Chunking configuration for long-text embedding. Creates an embedding_chunks record that drives automatic text splitting and per-chunk embedding. Omit to skip chunking. |
 
 ## Process nodes
+
+### ProcessArtifact
+
+Produces one kind of machine-made artifact (description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded', and generates the lane-guarded writers the task calls back.
+
+**In a blueprint:** in `tables[].nodes[]`, as `{ "$type": "ProcessArtifact", "data": { … } }`. `data` is required.
+
+**Parameters**
+
+| Parameter | Type | Default | Required | What it does |
+|---|---|---|---|---|
+| `kind` | string |  | yes | Kind of artifact this lane produces. Platform kinds are description, ocr, transcript, table_schema and summary; any other lowercase identifier is a tenant-defined kind. |
+| `task_identifier` | string |  | yes | Task identifier of the function that produces the artifact (namespace:name). Must resolve through the function registry for this database at provisioning time. |
+| `model` | string |  |  | Model identifier the task should use. When omitted the task falls back to the tenant's config, then the platform's; with none the job fails. |
+| `provider` | string |  |  | Model provider name. When omitted the task falls back to runtime config. |
+| `mime_patterns` | string[] |  |  | Optional MIME type LIKE patterns to match. Multiple patterns are OR'd together. When omitted every uploaded file is processed. |
+| `trigger_conditions` | any |  |  | Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. |
+| `artifacts_table_name` | string |  |  | Override the artifacts table name. Defaults to {files_table}_artifacts. Every ProcessArtifact node on one files table must name the same table. |
+| `entity_field` | string (a column) |  |  | Column on the files table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger. |
+| `entity_lookup` | object |  |  | FK lookup configuration for resolving entity_id through a related table. Forwarded to the composed JobTrigger. |
+| `queue_name` | string | `"process_artifact"` |  | Job queue name for the task |
+| `max_attempts` | integer | `5` |  | Maximum number of retry attempts |
+| `priority` | integer | `0` |  | Job priority (lower = higher priority) |
 
 ### ProcessChunks
 
@@ -1057,7 +1084,7 @@ Attaches a BEFORE trigger that calls require_step_up() to enforce recent strong 
 
 | Parameter | Type | Default | Required | What it does |
 |---|---|---|---|---|
-| `step_up_type` | "password" or "mfa" or "fresh_auth" or "password_or_mfa" | `"fresh_auth"` |  | Which recent proof satisfies the step-up requirement: password (password re-entry), mfa (second factor), password_or_mfa (either factor; an SSO sign-in alone does not count), or fresh_auth (any recent sign-in or re-verification, including SSO, magic link and OTP) |
+| `step_up_type` | string | `"fresh_auth"` |  | The attribute a recent proof must carry, such as mfa or fresh_auth, named as a lowercase identifier. Each attribute is a row of step_up_attributes in the target database, and require_step_up refuses a name that has no row when the guard runs. |
 | `events` | "INSERT" or "UPDATE" or "DELETE"[] | `["UPDATE","DELETE"]` |  | Which DML events require step-up verification |
 | `condition_field` | string (a column) |  |  | Column name for conditional WHEN clause (fires only when field equals condition_value) |
 | `condition_value` | string |  |  | Value to compare against condition_field in WHEN clause |

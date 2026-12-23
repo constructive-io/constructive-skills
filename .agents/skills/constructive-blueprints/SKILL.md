@@ -89,7 +89,7 @@ The node type registry defines all node types available in blueprint definitions
 
 - **Data nodes** — field generators: `DataId`, `DataTimestamps`, `DataDirectOwner`, `DataEntityMembership`, `DataOwnershipInEntity`, `DataMemberOwner`, `DataI18n`, `DataPublishable`, `DataGenerated` (stored or PG18 virtual generated columns via `generation_type`)
 - **Search nodes** — `SearchUnified`, `SearchVector`, `SearchFullText`
-- **Process nodes** — `ProcessFileEmbedding`, `ProcessImageEmbedding`, `ProcessChunks`
+- **Process nodes** — `ProcessFileEmbedding`, `ProcessImageEmbedding`, `ProcessChunks`, `ProcessArtifact`
 - **Job nodes** — `JobTrigger`
 - **Event nodes** — `EventTracker`, `EventReferral`
 - **Guard nodes** — `GuardStepUp`
