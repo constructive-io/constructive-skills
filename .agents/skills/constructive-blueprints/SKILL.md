@@ -32,7 +32,7 @@ The `definition` JSONB contains:
 - `entity_types[]` — Phase 0 entity provisioning (channels, teams, data rooms)
 - `storage[]` — Phase 0.5 app-level storage config
 - `tables[]` with `nodes[]`, `fields[]`, `policies[]` (using `$type` discriminators)
-- `relations[]` — inter-table relationships
+- `relations[]` — inter-table relationships (always use real foreign keys; never model polymorphic `record_type`/`record_id` pairs — see `SCHEMA-POLY-001` in `constructive-gotchas`)
 - `achievements[]` — gamification levels and rewards
 - `full_text_searches[]` — full-text search indexes (also accepted per table)
 
