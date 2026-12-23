@@ -211,6 +211,15 @@ await db.relationProvision.create({
 }).execute();
 ```
 
+### Never use polymorphic relations (`record_type` / `record_id`)
+
+Do not model relationships with untyped discriminator + UUID pairs (`record_type` + `record_id`, `target_type` + `target_id`, `parent_type` + `parent_id`). PostgreSQL cannot enforce foreign keys or `ON DELETE` cascades on them, and PostGraphile, codegen, Sheets, and generated forms lose all typed relations and fall back to raw ID inputs.
+
+When a table can attach to multiple parent tables (attachments, notes, comments, tags), use real foreign keys (`SCHEMA-POLY-001`):
+
+- **Exclusive-arc nullable FKs** (small, fixed set of parents): declare nullable `RelationBelongsTo` columns (`contact_id`, `company_id`, `deal_id`) on the child table with a check constraint ensuring one parent is set.
+- **Typed join tables** (many or growing parent tables): keep the shared table clean (`attachments`) and link each parent via a typed junction table (`contact_attachments`, `deal_attachments`).
+
 ### A relation between two tenant-owned tables must be scoped
 
 A foreign key only checks that the referenced row exists. A row's write policy

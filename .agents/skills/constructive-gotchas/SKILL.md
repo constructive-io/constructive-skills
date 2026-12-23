@@ -83,6 +83,17 @@ When building a non-benchmark app:
 
 If you copy-edit the example verbatim, you will carry over generic tables into your domain — which is a critical error.
 
+## SCHEMA-POLY-001
+
+**Never use polymorphic relations (`record_type`/`record_id`, `target_type`/`target_id`, `parent_type`/`parent_id`) in PostgreSQL schemas or blueprints.**
+
+PostgreSQL cannot enforce foreign keys, `scope_fields`, or `ON DELETE` cascades on untyped discriminator + UUID pairs, and PostGraphile cannot generate typed GraphQL relations for them — breaking codegen, Sheets, and generated relation pickers (which fall back to raw ID text inputs).
+
+Always use real PostgreSQL foreign keys (`RelationBelongsTo` / `links`):
+
+- **Exclusive-arc nullable FKs** for a small, fixed set of parent tables (e.g. nullable `contact_id`, `company_id`, `deal_id` on `notes` or `attachments`, with a check constraint requiring one parent).
+- **Typed join tables** when many or evolving parent tables can link to the record (e.g. `contact_attachments`, `deal_attachments`).
+
 ## RLS-POLICY-001
 
 **Default a basic (org-less) app's tables to owner-scoped `AuthzDirectOwner`, NOT `AuthzEntityMembership`.** Picking the policy by tenancy model:
