@@ -28,6 +28,8 @@ Ask for one by slug in the `events_module` entry of a database's module list:
 
 > **The events module is what carries levels.** The levels, requirements, grants, and reward tables all come from `events_module`. A database without an `events_module` entry has no ladder and no way to earn one.
 
+> **Levels are earned, never assigned in profiles.** A rung's capability (such as `level.reachable`) lands in the scope's capabilities catalog with `kind = 'level'` and shares the same bitmask as `kind = 'permission'` rows, but the two have disjoint writers: `kind = 'level'` bits are projected exclusively from valid `level_grants` and cannot be added to Access profiles, new-member capability defaults, or direct capability grants (rejected with `CAPABILITY_NOT_ASSIGNABLE`). Filter assignable UI pickers to `kind !== 'level'` and render `kind === 'level'` rows as read-only trust levels. See [`constructive-access-control` → profiles.md](../../constructive-access-control/references/profiles.md).
+
 ## Shipped Ladders
 
 ### `humanity` — is there someone behind this account?
