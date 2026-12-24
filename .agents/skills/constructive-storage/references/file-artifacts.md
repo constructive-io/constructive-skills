@@ -22,6 +22,14 @@ Add one `ProcessArtifact` node per kind to the storage files table in the bluepr
 - `model` and `provider` are optional per node; without them the function uses the tenant's config, then the platform's. Nothing is hardcoded.
 - The first node creates `<files>_artifacts`; later nodes on the same files table add kinds to it.
 - `families` runs a node by what the file is instead of its MIME type: it fires when the file's `card` artifact becomes `ready` with a matching `data.family`. It needs a `card` node on the same files table and cannot be combined with `mime_patterns`.
+- Two functions are built in, and neither uses a model:
+
+```json
+{ "$type": "ProcessArtifact", "data": { "kind": "card", "task_identifier": "file:auto" } },
+{ "$type": "ProcessArtifact", "data": { "kind": "table_schema", "task_identifier": "file:profile_table", "families": ["tabular"] } }
+```
+
+  `file:auto` reads the file's bytes and writes a card for every file: a short description, with `data.family` and `data.media_type`. It starts nothing else itself; the `families` nodes do. `file:profile_table` writes the sheets, columns, types and row counts of a CSV, TSV or XLSX.
 - The files table is tagged `@hasArtifacts` (artifacts table, file reference, key), as it is tagged `@hasChunks` for its chunks. The platform sets the tag; do not write it in a blueprint.
 
 ## The model
