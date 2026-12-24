@@ -194,7 +194,7 @@ const { createOrgPrincipal } = await db.mutation
         name: 'reporting-bot',
         orgId: '<org-uuid>',
         isReadOnly: true,
-        bypassStepUp: true,   // principals can't do MFA; true skips step-up
+        bypassStepUp: true,   // lets the principal skip step-up later; calling this with true requires an MFA step-up by design
       },
     },
     { select: { result: true } },
