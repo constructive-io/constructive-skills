@@ -33,7 +33,7 @@ Add one `ProcessArtifact` node per kind to the storage files table in the bluepr
 | `<files>_chunks` | the only embedding and full-text index | chunk of the file's own text (`artifact_id` is null) or of one artifact (`artifact_id` set) |
 
 - The tables are flat: an artifact has no parent artifact. A translation of a description is another artifact row of the same `kind` with a different `lang_code`.
-- `status` is an enum: `pending`, `ready` or `failed` (`error` says why). `content` and `data` are set when it is `ready`.
+- `status` is an enum: `PENDING`, `READY` or `FAILED` in the SDK (`error` says why). `content` and `data` are set when it is `ready`.
 - `task_identifier`, `model`, `provider`, `producer_version`, `params_hash` and `source_content_hash` record what produced the row.
 - Deleting a file deletes its artifacts and their chunks.
 - When an artifact becomes `ready` with text, the platform chunks and embeds it automatically with the files table's chunk settings and embedding model. A short text is one chunk; a very large one (a 1,000-page PDF) is chunked in batches. Each chunk carries the artifact's `lang_code` and its full-text index is stemmed in that language.
@@ -45,7 +45,7 @@ Artifacts follow the files table's policies and grants: whoever can read a file 
 
 ```typescript
 const artifacts = await db.filesArtifact.findMany({
-  where: { fileId: { equalTo: fileId }, status: { equalTo: 'ready' } },
+  where: { fileId: { equalTo: fileId }, status: { equalTo: 'READY' } },
   select: { id: true, kind: true, name: true, langCode: true, content: true, data: true, model: true }
 }).execute();
 ```
