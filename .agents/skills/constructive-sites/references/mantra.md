@@ -17,6 +17,21 @@ const { sitesInstallMantra } = await db.mutation
 
 `SitesInstallMantraInput`: `siteId`, `entityId?`, `routePreset?`. The call is **idempotent per (hostname, path)**: re-running installs only what is missing, so it is safe in a provisioning script or on every deploy.
 
+## Ensure auth routes for enabled features
+
+`sitesEnsureAuthRoutes` (`platformSitesEnsureAuthRoutes` on the platform lane) installs the `auth` preset (`mantra` + `sso` bindings) filtered to the auth modules enabled on the database: `/login/phone` requires `phone_numbers_module`, magic-link pages require `session_secrets_module`, provider sign-in legs require `identity_providers_module`, and bindings without a `requires` module apply to every auth setup.
+
+```typescript
+await db.mutation
+  .sitesEnsureAuthRoutes(
+    { input: { siteId } },                       // routePreset defaults to 'auth'
+    { select: { result: { select: { id: true, name: true } } } },
+  )
+  .unwrap();
+```
+
+`SitesEnsureAuthRoutesInput`: `siteId`, `entityId?`, `routePreset?`. Existing paths are skipped, so to repair a broken auth route (or all of them), delete the broken route row(s) and call `sitesEnsureAuthRoutes` — only what is missing is restored. Database provisioning ensures the `auth-standalone` preset (`auth` plus `/` redirecting to `/login`) on the database's locked (`isLocked: true`) account site.
+
 ## What gets installed
 
 Paths, and deliberately **no `/` and no catch-all**:
@@ -91,7 +106,7 @@ A hostname's **first** route auto-creates a `'/'` route carrying that same targe
 
 | | tenant lane | platform lane |
 |---|---|---|
-| mutation | `db.mutation.sitesInstallMantra` | `db.mutation.platformSitesInstallMantra` |
+| mutation | `db.mutation.sitesInstallMantra` / `db.mutation.sitesEnsureAuthRoutes` | `db.mutation.platformSitesInstallMantra` / `db.mutation.platformSitesEnsureAuthRoutes` |
 | operates on | `db.site` (keyed by `databaseId`) | `db.platformSite` |
 | who may call it | any tenant caller — every read and write is confined to the session's own database | requires the `manage_sites` capability, else `NOT_AUTHORIZED` |
 

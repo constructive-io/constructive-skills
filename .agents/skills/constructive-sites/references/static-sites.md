@@ -2,6 +2,8 @@
 
 A static site is a public bucket, a `site` row pointing at it, a `siteWebConfig` row with the serving rules, and a route from a hostname to the site. `sitesProvisionStaticSite` creates all of them in one transaction; the static gateway then serves GET/HEAD by resolving the route and streaming from the bucket. Content is live — re-upload an object and the next request serves it (no reconcile, no cache). Deploying content as an immutable release instead is [releases-and-previews.md](./releases-and-previews.md).
 
+Every provisioned database already has a **locked default account site** (`isLocked: true`, unpublished, no bucket, routed on the database hostname) that hosts its Mantra auth pages and mail links. Never deploy app content onto it; always provision a separate bucket-backed site with `sitesProvisionStaticSite`.
+
 ## Provision
 
 ```typescript

@@ -38,7 +38,7 @@ The ORM exposes the same site surface twice. The **tenant (database) lane** is t
 | `db.mutation.sitesProvisionStaticSite` | `db.mutation.platformSitesProvisionStaticSite` |
 | `db.mutation.provisionSitePreview` / `setSitePreview` / `deleteSitePreview` | `db.mutation.platformProvisionSitePreview` / `platformSetSitePreview` / `platformDeleteSitePreview` |
 | `db.query.getSitePreviewCommit` / `getSiteReleaseManifest` / `pagePublished` | `db.query.platformGetSitePreviewCommit` / `platformGetSiteReleaseManifest` / `platformPagePublished` |
-| `db.mutation.sitesInstallMantra` / `sitesInstallContentPreset` | `db.mutation.platformSitesInstallMantra` / `platformSitesInstallContentPreset` |
+| `db.mutation.sitesInstallMantra` / `sitesEnsureAuthRoutes` / `sitesInstallContentPreset` | `db.mutation.platformSitesInstallMantra` / `platformSitesEnsureAuthRoutes` / `platformSitesInstallContentPreset` |
 | `db.query.sitesDeepLinkUrl` / `sitesSiteOrigin` / `resolveSiteAppLinks` | `db.query.platformSitesDeepLinkUrl` / `platformSitesSiteOrigin` |
 
 Rules of thumb:
@@ -63,6 +63,8 @@ const db = createClient({
 ## Quick start: a static site, deployed as a release
 
 Static site deploys run against the **tenant API** (provisioned with `SITE_HOSTING_OVERLAY`, e.g., `constructive db create <name> --with-site` or `constructive app apply`), via `@constructive-io/site-deploy` (`deploySite`) or `constructive app deploy` — not against the platform control-plane host (`api.example.com`). For CLI deploys (`constructive app deploy`), sign in to the bound database's app auth plane from the bound project directory using a stored context (env-var-only sessions exit 2 `invalid-input`) first with `constructive app login --email <email>` (or `constructive app login --browser` for Google/SSO accounts on a standard `api.<domain>` -> `app.<domain>` host grid).
+
+Every provisioned database starts with one **locked default account site** (`isLocked: true`, unpublished, no bucket, routed on the database hostname with Mantra auth routes for its enabled auth features; `ctx.site` uses it for mail links and branding). A locked site rejects updates and deletes until `isLocked` is cleared and never holds app content — always provision a dedicated bucket-backed site via `sitesProvisionStaticSite` for a user app.
 
 ```typescript
 import { deploySite } from '@constructive-io/site-deploy';
@@ -99,7 +101,7 @@ Rollback by setting `site.activeCommitId` to an older `commitId`. Target the ten
 
 | Model | Purpose | Key fields |
 |---|---|---|
-| `db.site` | The web property | `id`, `name`, `title`, `description`, `bucketId`, `resourceId`, `installationId`, `activeCommitId`, `isPublished`, `databaseId` |
+| `db.site` | The web property | `id`, `name`, `title`, `description`, `bucketId`, `resourceId`, `installationId`, `activeCommitId`, `isPublished`, `isLocked`, `databaseId` |
 | `db.siteWebConfig` | 1:1 serving rules | `siteId`, `indexDocument`, `cleanUrls`, `spaFallback`, `metadata` |
 | `db.siteErrorPage` | Custom error documents | `siteId`, `statusCode`, `objectPath` |
 | `db.siteMetadatum` | Head/SEO facts | `siteId`, `title`, `description`, `canonicalUrl`, `favicon`, `logo`, `ogImage`, `appleTouchIcon`, `robots`, `robotsSeededFrom` |
@@ -127,6 +129,7 @@ Rollback by setting `site.activeCommitId` to an older `commitId`. Target the ten
 | `db.query.getSiteReleaseManifest` | `targetSiteId`, `targetCommitId` | manifest JSON | Read any release as it was at that commit |
 | `db.query.pagePublished` | `targetSiteId`, `pageSlug` | page content | The page as of the site's `activeCommitId` |
 | `db.mutation.sitesInstallMantra` | `siteId`, `routePreset?` (default `'mantra'`), `entityId?` | `Site` | Idempotent per (hostname, path) |
+| `db.mutation.sitesEnsureAuthRoutes` | `siteId`, `routePreset?` (default `'auth'`), `entityId?` | `Site` | Idempotent per (hostname, path); installs only bindings whose required auth module is enabled |
 | `db.mutation.sitesInstallContentPreset` | `siteId`, `presetKind`, `presetSlug`, `entityId?` | report JSON | Insert-only; `{ seeded[], present[] }` |
 | `db.query.resolveSiteAppLinks` | `targetSiteId` | JSON array | Exactly what the `.well-known` documents will render |
 | `db.query.sitesDeepLinkUrl` | `targetSiteId`, `linkSlug` | URL | The resolved destination of `/l/<slug>` |
