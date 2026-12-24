@@ -817,7 +817,7 @@ Adds a vector embedding column with HNSW or IVFFlat index for similarity search.
 
 ### ProcessArtifact
 
-Produces one kind of machine-made artifact (description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded', and generates the lane-guarded writers the task calls back.
+Produces one kind of machine-made artifact (card, description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded' (or when its card artifact turns ready with a matching family), and generates the lane-guarded writers the task calls back.
 
 **In a blueprint:** in `tables[].nodes[]`, as `{ "$type": "ProcessArtifact", "data": { … } }`. `data` is required.
 
@@ -825,11 +825,12 @@ Produces one kind of machine-made artifact (description, OCR text, transcript, d
 
 | Parameter | Type | Default | Required | What it does |
 |---|---|---|---|---|
-| `kind` | string |  | yes | Kind of artifact this lane produces. Platform kinds are description, ocr, transcript, table_schema and summary; any other lowercase identifier is a tenant-defined kind. |
+| `kind` | string |  | yes | Kind of artifact this lane produces. Platform kinds are card (what the file is; written for every file), description, ocr, transcript, text, table_schema and summary; any other lowercase identifier is a tenant-defined kind. |
 | `task_identifier` | string |  | yes | Task identifier of the function that produces the artifact (namespace:name). Must resolve through the function registry for this database at provisioning time. |
 | `model` | string |  |  | Model identifier the task should use. When omitted the task falls back to the tenant's config, then the platform's; with none the job fails. |
 | `provider` | string |  |  | Model provider name. When omitted the task falls back to runtime config. |
 | `mime_patterns` | string[] |  |  | Optional MIME type LIKE patterns to match. Multiple patterns are OR'd together. When omitted every uploaded file is processed. |
+| `families` | "text" or "code" or "document" or "office" or "image" or "audio" or "video" or "tabular" or "archive" or "unknown"[] |  |  | Content families this lane processes, as the file's card artifact reports them (data.family). When given, the lane fires when the card turns ready with one of these families instead of when the file is uploaded, so it needs a card lane on the same files table. Not combined with mime_patterns. |
 | `trigger_conditions` | any |  |  | Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. |
 | `artifacts_table_name` | string |  |  | Override the artifacts table name. Defaults to {files_table}_artifacts. Every ProcessArtifact node on one files table must name the same table. |
 | `entity_field` | string (a column) |  |  | Column on the files table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger. |

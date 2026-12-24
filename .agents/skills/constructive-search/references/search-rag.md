@@ -76,13 +76,15 @@ const result = await db.query.ragQuery(
     select: {
       answer: true,
       tokensUsed: true,
-      sources: { select: { content: true, similarity: true, tableName: true, parentId: true } },
+      sources: { select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true } },
     },
   }
 ).execute();
 ```
 
 Arguments: `prompt` (required), `contextLimit`, `minSimilarity`, `systemPrompt` — omitted values fall back to the preset's `ragDefaults`. Requires both `defaultEmbedder` and `defaultChatCompleter`.
+
+A source's `parentId` is the row the chunk belongs to. `artifactId` is set when the text came from a [file artifact](../../constructive-storage/references/file-artifacts.md) (a description, a transcript) and null when it is the row's own text.
 
 ## Text Retrieval + Your Own LLM
 
