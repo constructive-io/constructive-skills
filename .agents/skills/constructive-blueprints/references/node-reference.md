@@ -832,7 +832,6 @@ Produces one kind of machine-made artifact (card, description, OCR text, transcr
 | `mime_patterns` | string[] |  |  | Optional MIME type LIKE patterns to match. Multiple patterns are OR'd together. When omitted every uploaded file is processed. |
 | `families` | "text" or "code" or "document" or "office" or "image" or "audio" or "video" or "tabular" or "archive" or "unknown"[] |  |  | Content families this lane processes, as the file's card artifact reports them (data.family). When given, the lane fires when the card turns ready with one of these families instead of when the file is uploaded, so it needs a card lane on the same files table. Not combined with mime_patterns. |
 | `trigger_conditions` | any |  |  | Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. |
-| `artifacts_table_name` | string |  |  | Override the artifacts table name. Defaults to {files_table}_artifacts. Every ProcessArtifact node on one files table must name the same table. |
 | `entity_field` | string (a column) |  |  | Column on the files table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger. |
 | `entity_lookup` | object |  |  | FK lookup configuration for resolving entity_id through a related table. Forwarded to the composed JobTrigger. |
 | `queue_name` | string | `"process_artifact"` |  | Job queue name for the task |
