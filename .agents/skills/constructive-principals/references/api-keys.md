@@ -97,10 +97,11 @@ Read-only keys are the safest way to hand out an integration credential that can
 
 ## Org API keys
 
-For a B2B app where the key belongs to an organization rather than a personal account, use the org variants. The caller must be an **admin** of the org.
+For a B2B app where the key belongs to an organization rather than a personal account, use the org variants. The caller must be an **admin** of the org. Setting `bypassStepUp: true` on `createOrgPrincipal` requires the caller to complete an MFA step-up by design (it grants the principal permission to bypass future step-up checks).
 
 ```typescript
 // Create an org-scoped principal (once), then mint keys for it.
+// Note: passing bypassStepUp: true requires an MFA step-up on the calling session by design.
 const { createOrgPrincipal } = await db.mutation
   .createOrgPrincipal(
     { input: { name: 'reporting-bot', orgId: '<org-uuid>', isReadOnly: true, bypassStepUp: true } },
