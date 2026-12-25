@@ -242,43 +242,7 @@ async function multiTableSearch(query: string) {
 
 ### React Query Hooks (frontend apps)
 
-When `@constructive-io/graphql-codegen` runs with `reactQuery: true`, wrap the app in `<ConstructiveClientProvider client={db}>` (already mounted in Constructive app templates) and use the generated hooks from `@sdk/app` (`useRagQueryQuery`, `fetchRagQueryQuery`, `ragQueryQueryKey`, `useEmbedTextQuery`, `use<Model>sQuery`):
-
-```tsx
-import { useMutation } from '@tanstack/react-query';
-import { fetchRagQueryQuery, useRagQueryQuery } from '@sdk/app';
-
-// Chat composer submit (event-driven):
-const ask = useMutation({
-  mutationFn: (prompt: string) =>
-    fetchRagQueryQuery({
-      variables: { prompt, contextLimit: 5, minSimilarity: 0.3 },
-      selection: {
-        fields: {
-          answer: true,
-          tokensUsed: true,
-          sources: {
-            select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true },
-          },
-        },
-      },
-    }),
-});
-
-// Declarative / cached lookup:
-const { data, isFetching } = useRagQueryQuery({
-  variables: { prompt: submittedPrompt, contextLimit: 5 },
-  selection: {
-    fields: {
-      answer: true,
-      sources: {
-        select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true },
-      },
-    },
-  },
-  enabled: submittedPrompt.length > 0,
-});
-```
+Use the generated `fetchRagQueryQuery` helper from `@sdk/app`; the chat frontend pattern is in [SKILL.md](../SKILL.md#rag-pattern).
 
 ### Server-side ORM (`ragQuery`)
 

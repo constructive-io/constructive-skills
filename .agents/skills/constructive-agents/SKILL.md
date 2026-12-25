@@ -175,15 +175,14 @@ const response = await agent.generate({ prompt: 'Summarize this document...' });
 
 ## RAG Pattern
 
-### React Query Hooks (frontend apps — preferred)
+### Chat frontend (generated hooks — preferred)
 
-When `@constructive-io/graphql-codegen` runs with `reactQuery: true` (standard in Constructive app templates, wrapped in `<ConstructiveClientProvider client={db}>`), use the generated RAG and search hooks directly from `@sdk/app` (`useRagQueryQuery`, `fetchRagQueryQuery`, `ragQueryQueryKey`, `useEmbedTextQuery`, `use<Model>sQuery`, `useAgentThreadsQuery`, `useAgentMessagesQuery`):
+Codegen with `reactQuery: true` (the app templates' default, mounted under `<ConstructiveClientProvider client={db}>`) exports `fetchRagQueryQuery` / `useRagQueryQuery` from `@sdk/app`. A chat turn is an event, so run it through `useMutation`; never hand-write the GraphQL or call a provider from the browser:
 
 ```tsx
 import { useMutation } from '@tanstack/react-query';
-import { fetchRagQueryQuery, useRagQueryQuery } from '@sdk/app';
+import { fetchRagQueryQuery } from '@sdk/app';
 
-// Event-driven chat turn (e.g. floating chat popover submit):
 const ask = useMutation({
   mutationFn: (prompt: string) =>
     fetchRagQueryQuery({
@@ -191,31 +190,16 @@ const ask = useMutation({
       selection: {
         fields: {
           answer: true,
-          tokensUsed: true,
-          sources: {
-            select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true },
-          },
+          sources: { select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true } },
         },
       },
     }),
 });
-
-// Declarative / cached RAG query hook:
-const { data, isFetching } = useRagQueryQuery({
-  variables: { prompt: submittedPrompt, contextLimit: 5 },
-  selection: {
-    fields: {
-      answer: true,
-      sources: {
-        select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true },
-      },
-    },
-  },
-  enabled: submittedPrompt.length > 0,
-});
 ```
 
-Select `parentId` and `artifactId` on `sources` to link citations back to the source row or file artifact (with `file.artifact(kind)` when resolving extracted artifacts).
+- **Citations:** `parentId` is the row the chunk came from; `artifactId` is set when the chunk was extracted from an uploaded file, whose row exposes it as `artifact(kind)`. Drop `artifactId` when the generated `RagSourceSelect` does not list it.
+- **UI:** build the chat from the `@constructive/ai` Blocks item (`ChatContainer`, `Message`, `PromptInput`) and render citations with its `Sources` / `ContextCards`; see `constructive-blocks`.
+- **Search without an answer:** `use<Model>sQuery` with `where: { unifiedSearch }` or `where: { vectorEmbedding: { text } }`.
 
 ### Server-side / ORM (`graphile-llm` with `enableRag: true`)
 
