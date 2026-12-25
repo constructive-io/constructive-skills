@@ -21,7 +21,7 @@ Use this skill when:
 - Deciding between a customer function and a blueprint generator (`JobTrigger`, `DataHistory`, `EventTracker`, …) — prefer the generator when one exists; see `constructive-jobs`, `constructive-history`, `constructive-events`.
 - Debugging `FUNCTION_*` / `TRIGGER_*` error codes from a `db.function` / `db.trigger` write.
 
-Do **not** use this skill for platform-generated functions (`kind: 'reservation'` rows — name reservations owned by generators), for `db.triggerFunction` (legacy generated trigger-function code, not a customer surface), or for background work — that is `constructive-jobs`.
+This skill covers customer-authored functions only, not platform-generated functions. For background work, use `constructive-jobs`.
 
 ## Model in one screen
 

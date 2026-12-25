@@ -359,25 +359,6 @@ Add this script in `<head>` of your root layout:
 />
 ```
 
-## Tailwind v4 Migration Notes
-
-| v3 Syntax | v4 Syntax |
-|---|---|
-| `shadow-sm` | `shadow-xs` |
-| `shadow` | `shadow-sm` |
-| `rounded-sm` | `rounded-xs` |
-| `rounded` | `rounded-sm` |
-| `blur-sm` | `blur-xs` |
-| `blur` | `blur-sm` |
-| `outline-none` | `outline-hidden` |
-| `bg-opacity-*` | `bg-black/50` (opacity modifier) |
-| `bg-[--brand]` | `bg-(--brand)` (parentheses, not brackets) |
-
-Other v4 changes:
-- Default border color is `currentColor` (was `gray-200` in v3). The base layer resets it to `border-border/60`.
-- Configuration is CSS-first (`@theme inline`) instead of `tailwind.config.js`.
-- New features: container queries (`@container`, `@sm:`, `@md:`), 3D transforms, `@utility`/`@variant` directives.
-
 ## Extending with Custom Tokens
 
 Add new tokens in `:root` and map them in `@theme inline`:

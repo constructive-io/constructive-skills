@@ -87,7 +87,7 @@ const ollamaClient = new OllamaClient(process.env.OLLAMA_URL || 'http://localhos
 const embeddingModel = process.env.EMBEDDING_MODEL || 'nomic-embed-text';
 
 // Generate 768-dim embedding
-const embedding = await ollamaClient.generateEmbedding(text, embeddingModel);
+const { embedding } = await ollamaClient.generateEmbedding(text, embeddingModel);
 
 // Write back via ORM
 await db.document.update({
@@ -127,7 +127,7 @@ import OllamaClient from '@agentic-kit/ollama';
 const ollamaClient = new OllamaClient();
 
 async function retrieveContext(question: string, limit = 5): Promise<string> {
-  const queryEmbedding = await ollamaClient.generateEmbedding(question, 'nomic-embed-text');
+  const { embedding: queryEmbedding } = await ollamaClient.generateEmbedding(question, 'nomic-embed-text');
 
   const result = await db.document.findMany({
     where: {
@@ -210,7 +210,7 @@ const VECTOR_CONDITION = (queryEmbedding: number[]) => ({
 });
 
 async function multiTableSearch(query: string) {
-  const queryEmbedding = await ollamaClient.generateEmbedding(query, 'nomic-embed-text');
+  const { embedding: queryEmbedding } = await ollamaClient.generateEmbedding(query, 'nomic-embed-text');
   const where = VECTOR_CONDITION(queryEmbedding);
 
   const [contacts, documents, notes] = await Promise.all([
@@ -263,37 +263,38 @@ const result = await db.query.ragQuery(
 ### Client-side with agentic-kit
 
 ```typescript
-import { createOllamaKit } from 'agentic-kit';
+import { complete, getMessageText, OllamaAdapter } from 'agentic-kit';
 
-const kit = createOllamaKit('http://localhost:11434');
+const model = new OllamaAdapter().createModel('llama3.2');
 
 async function ragQuery(question: string): Promise<string> {
   const context = await retrieveContext(question);
 
-  return kit.generate({
-    model: 'llama3.2',
-    system: 'Answer based on the provided context. If the context lacks info, say so.',
+  const reply = await complete(model, {
+    systemPrompt: 'Answer based on the provided context. If the context lacks info, say so.',
     messages: [
-      { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}` },
+      { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() },
     ],
-  }) as Promise<string>;
+  });
+  return getMessageText(reply);
 }
 ```
 
 ### Streaming
 
+Use the same model descriptor as above.
+
 ```typescript
-await kit.generate(
-  {
-    model: 'llama3.2',
-    system: 'Answer based on the provided context.',
-    messages: [{ role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}` }],
-  },
-  {
-    onChunk: (chunk) => process.stdout.write(chunk),
-    onComplete: () => console.log('\nDone'),
-  }
-);
+import { stream } from 'agentic-kit';
+
+const context = await retrieveContext(question);
+for await (const event of stream(model, {
+  systemPrompt: 'Answer based on the provided context.',
+  messages: [{ role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() }],
+})) {
+  if (event.type === 'text_delta') process.stdout.write(event.delta);
+  if (event.type === 'error') throw new Error(event.error.errorMessage ?? event.reason);
+}
 ```
 
 ---

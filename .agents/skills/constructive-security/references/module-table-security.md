@@ -9,8 +9,6 @@ Two blueprint mechanisms address that table, and they mean different things:
 | A table entry with `module` + its own `policies[]` / `grants[]` | **Layer.** The declared policies/grants are *added* to what the module installed. |
 | A table entry with `module` + `provisions` | **Own.** For each concern declared under a table key, the declared list becomes that table's *whole* set — the module's defaults for that concern are removed. |
 
-Layering is the older behavior and keeps its meaning; nothing already written changes. Ownership is the new one and is expressed with the vocabulary the blueprint already uses for module-scoped security overrides (`provisions`, the same key the `storage[]`, `namespaces[]`, `functions[]` and `agents[]` entries take).
-
 ## Blueprint shape
 
 `provisions` is keyed by the module's own **table keys** — the role a table plays inside the module, not the name the install gave it. The `module` reference therefore names the *install* and leaves `table` out, because the keys of `provisions` name the tables:

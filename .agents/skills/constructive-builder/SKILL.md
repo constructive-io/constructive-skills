@@ -28,7 +28,7 @@ Start from [the canonical brief](./fixtures/app-brief.template.json) and [app-br
 5. Application-owned domain routes, expected per-surface capability states, explicit actors, executable scenarios, and visual targets.
 6. A pinned local Blocks worktree while the current release is branch-only.
 
-Reject `flows`, `required_flows`, `registryRoot`, `registryRoots`, module unions outside `console-modules`, and Dashboard-era bindings. There is no compatibility mode.
+Reject undeclared brief fields and module unions outside `console-modules`.
 
 ## Run the harness
 

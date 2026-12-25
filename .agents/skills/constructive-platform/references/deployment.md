@@ -1,7 +1,7 @@
 ---
 name: constructive-deployment
 description: Deploy the Constructive platform locally and to production using Docker Compose, pgpm, and the Constructive CLI. Use when asked to "deploy constructive", "set up docker compose", "run constructive locally", "deploy to production", or when working with the constructive monorepo's Docker and infrastructure files.
-compatibility: Docker, Docker Compose, pgpm CLI, Node.js 22+, PostgreSQL 17+
+compatibility: Docker, Docker Compose, pgpm CLI, Node.js 22+, PostgreSQL 18+
 metadata:
   author: constructive-io
 ---
@@ -58,7 +58,7 @@ make down
 
 | Service | Container | Image | Port | Purpose |
 |---------|-----------|-------|------|---------|
-| `postgres` | `postgres` | `ghcr.io/constructive-io/docker/postgres-plus:17` | 5432 | PostgreSQL database |
+| `postgres` | `postgres` | `docker.io/constructiveio/postgres-plus:18` | 5432 | PostgreSQL database |
 | `minio` | `minio` | `minio/minio` | 9000 | S3-compatible object storage |
 
 **Postgres credentials:** configure via local `.env` / `eval "$(pgpm env)"` (`PGUSER` / `PGPASSWORD`); never hardcode or commit credentials.
@@ -83,16 +83,9 @@ docker-compose -f docker-compose.jobs.yml build
 docker-compose -f docker-compose.jobs.yml up -d
 ```
 
-## Postgres Images
-
-| Image | Use Case |
-|-------|----------|
-| `ghcr.io/constructive-io/docker/postgres-plus:17` | **Recommended** — includes all extensions needed by constructive |
-| `docker.io/constructiveio/postgres-plus:18` | Lightweight alternative with common extensions |
-
-**PostgreSQL 17+ is required** for `security_invoker` views. Older images will fail with "unrecognized parameter security_invoker" errors.
-
 ## Database Deployment
+
+Use PostgreSQL 18+ with native `uuidv7()`. For a managed host without native `uuidv7()` (such as Supabase), `@pgpm/pg18-shim` is an opt-in UUIDv7 shim. Deploy `pgpm-pg18-shim` before any module that requires `uuidv7()`. It does not supply other PostgreSQL 18 features.
 
 ### Deploy to Local Database
 
@@ -219,7 +212,6 @@ All Docker Compose services share the `constructive-net` network, allowing inter
 | Issue | Cause | Fix |
 |-------|-------|-----|
 | Port 5432 in use | Another Postgres instance running | Stop it or change the port in `docker-compose.yml` |
-| `security_invoker` error | Postgres version < 17 | Use `postgres-plus:17` or `docker.io/constructiveio/postgres-plus:18` image |
 | `role "authenticated" does not exist` | Missing bootstrap | Run `pgpm admin-users bootstrap --yes` |
 | Container not on network | Network mismatch | Check `docker network ls` for `constructive-net` |
 | Build fails at `pnpm install` | Lockfile mismatch | Run `pnpm install` locally first to update lockfile |

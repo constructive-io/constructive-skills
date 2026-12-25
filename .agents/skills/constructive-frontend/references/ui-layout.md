@@ -266,7 +266,6 @@ import { Dock, DockIcon } from '@constructive-io/ui/dock';
   `@constructive-io/ui/sidebar`; current packages require the Blocks pinned
   local-consumption workflow
 - All layout components with interactivity require `'use client'`
-- Tailwind v4 syntax: use `bg-black/50` not `bg-opacity-*`, `shadow-xs` not `shadow-sm` (v3)
 - Prefer `size-4` shorthand over separate `w-4 h-4` for icon sizing
 - Sidebar `inset` gives the content area a card-like appearance inside the
   sidebar frame; `icon` is a collapse mode, not a variant

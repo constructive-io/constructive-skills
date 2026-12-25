@@ -205,7 +205,7 @@ The rank score is a `Float` — higher values indicate better matches. It is `nu
 1. **Array length mismatch**: `fieldIds`, `weights`, and `langs` must have the same number of elements. Mismatched lengths will cause an error.
 2. **Create the GIN index explicitly**: Use Step 2 to add the index; `db.fullTextSearch.create()` maintains the search field but does not create the index.
 3. **Language choice matters**: Using `'simple'` skips stemming entirely (useful for proper nouns, tags, identifiers). Using `'english'` applies English stemming rules. Mismatched language between indexing and querying produces zero results.
-4. **Updating source fields requires a backfill**: After calling `db.fullTextSearch.update()` to change `fieldIds`/`weights`/`langs`, existing rows are not automatically re-indexed. The new configuration applies to future creates and updates. To backfill, touch each row (e.g., update a timestamp column).
+4. **Changing search configuration does not re-index existing rows**: New `fieldIds`, `weights`, or `langs` apply when rows are created or updated.
 5. **One tsvector field = one `fullTextSearch` config**: Each tsvector column should have exactly one `fullTextSearch` configuration. Use one configuration per destination field.
 6. **`fieldId` vs `fieldIds`**: `fieldId` (singular) is the tsvector destination column. `fieldIds` (plural) are the source text columns that populate it. Don't confuse them.
 

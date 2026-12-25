@@ -101,7 +101,7 @@ One call, fully deterministic, idempotent (re-run after schema changes to regene
 
 1. **Scaffolds `packages/app`** from the `constructive-app` template if missing (replaces `pgpm init` — `PGPM-001`). Never rename it away from `packages/app` — downstream paths and verify scripts hard-code it.
 2. Writes the root `pnpm-workspace.yaml` with the hoisted `overrides: { graphql: … }` so a single `graphql`/`grafast` resolves (`PNPM-GRAPHQL-OVERRIDE-001` — otherwise codegen dies with `Cannot find module 'graphile-connection-filter'`).
-3. Pins `@constructive-io/graphql-codegen` to `latest` (`TS-001` — never downgrade; `filter` needs 4.21.2+) and runs one clean `pnpm install`, tolerating exactly the `ERR_PNPM_IGNORED_BUILDS` non-zero exit (`PNPM-BUILDS-001`).
+3. Pins `@constructive-io/graphql-codegen` to `latest` and runs one clean `pnpm install`, tolerating exactly the `ERR_PNPM_IGNORED_BUILDS` non-zero exit (`PNPM-BUILDS-001`).
 4. Runs codegen with `NEXT_PUBLIC_DB_NAME` plus `CODEGEN_*_ENDPOINT`/`CODEGEN_*_HOST` in the child env — the per-DB vhosts (`admin-<db>`, `auth-<db>`, `api-<db>`) are derived from the backend that owns the binding (`.env API_ENDPOINT` pin), so they are correct on remote backends too, never localhost-only (`SUBDOMAIN-001`). It also writes the matching `NEXT_PUBLIC_*_ENDPOINT` overrides into `packages/app/.env.local` for the dev server. Never hand-edit these to "fix" an endpoint — re-run the tool. Transient `Connection reset` during introspection is retried internally (`CODEGEN-RETRY-001`).
 5. Normalizes SDK directory barrels (`./hooks` → `./hooks/index`) for Turbopack (`TURBOPACK-BARREL-001`). Never hand-patch barrels or disable Turbopack — re-run the tool.
 
@@ -170,5 +170,3 @@ Some `constructive-*` docs were written for a script-driven repo. Wherever they 
 | Check backend reachability | Follow [Preflight](#preflight) for your host |
 | Apply RLS/policies via SQL or scripts | `add_policies` (supported types) or the policies UI |
 | Seed data via SQL/scripts | `add_records` where the host registers it, else the app and its generated SDK |
-| Load the `safegres` harness skill (the old Authz protocol doc — not the safegres scanner) | `constructive-security` (Authz\* policy semantics) |
-| Load the `db-data-modules` skill | `constructive-blueprints` (node type registry) |

@@ -185,9 +185,7 @@ The pinned source is
 `feat/feature-packs-console-kit@4f2a789fde9a90c0c6ed5977896493bb4818fa77`.
 The checkout may be that named branch or detached at the exact commit. Its
 publication status is `branch-only`, and
-`release.publicRegistryReady` is `false`. Do not run a public install for these
-new roots, substitute an older Dashboard registry, or silently select a
-similarly named retired block.
+`release.publicRegistryReady` is `false`. Install only from the pinned checkout.
 
 Use the executable pinned local-consumption workflow in
 [`references/runtime-contract.md`](references/runtime-contract.md) when an
