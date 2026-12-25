@@ -1,6 +1,6 @@
 ---
 name: constructive-jobs
-description: "Background job system — JobTrigger blueprint node for enqueuing jobs on row changes (with compound conditions support: AND/OR/NOT combinators, column-aware type resolution), ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks composition wrappers, payload strategies, the Knative worker pipeline, scheduled jobs, and the app_jobs database extension. Use when asked to 'trigger a job', 'enqueue a background task', 'add a job trigger', 'run a function on row change', 'schedule a job', 'compound conditions', 'file embedding trigger', 'image embedding trigger', 'multi-modal embedding', or when working with JobTrigger/ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks in blueprints."
+description: "Background job system — JobTrigger blueprint node for enqueuing jobs on row changes (with compound conditions support: AND/OR/NOT combinators, field comparisons), ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks processing nodes, payload strategies, the Knative worker pipeline, scheduled jobs, and the app_jobs database extension. Use when asked to 'trigger a job', 'enqueue a background task', 'add a job trigger', 'run a function on row change', 'schedule a job', 'compound conditions', 'file embedding trigger', 'image embedding trigger', 'multi-modal embedding', or when working with JobTrigger/ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks in blueprints."
 metadata:
   author: constructive-io
   version: "2.0.0"
@@ -8,7 +8,7 @@ metadata:
 
 # Constructive Jobs
 
-Background job infrastructure for the Constructive platform. Declaratively attach triggers to tables that enqueue jobs when rows change, processed by the Knative worker stack.
+Use Blueprint nodes to enqueue background work when rows change. The Knative worker runs the task and retries according to the job configuration.
 
 ## When to Apply
 
@@ -19,28 +19,13 @@ Background job infrastructure for the Constructive platform. Declaratively attac
 - Scheduling recurring jobs (cron-style)
 - Adding file/image embeddings to a storage table
 
-## Architecture
+## Job Delivery
 
-```
-Table row change (INSERT/UPDATE/DELETE)
-  --> PostgreSQL AFTER trigger (created by JobTrigger node)
-    --> app_jobs.add_job(task_identifier, payload)
-      --> knative-job-worker polls app_jobs.jobs
-        --> POST ${KNATIVE_SERVICE_URL}/${task_identifier}
-          --> Knative function handles the job
-```
-
-The database extension `pgpm-database-jobs` provides:
-- `app_jobs.jobs` — queued/running jobs table
-- `app_jobs.scheduled_jobs` — cron-style scheduled jobs table
-- `app_jobs.add_job()` — enqueue a one-off job
-- `app_jobs.add_scheduled_job()` — register a recurring job
-
-The `JobTrigger` blueprint node automatically creates the PostgreSQL triggers that call `app_jobs.add_job()`.
+A matching row change queues the selected task with its configured payload. A Knative worker dispatches the task to the configured handler and records the result.
 
 ## JobTrigger Blueprint Node
 
-Add to a table's `nodes[]` in a blueprint definition to auto-create triggers:
+Add `JobTrigger` to a table's `nodes[]` to queue jobs on matching row changes:
 
 ```typescript
 {
@@ -62,7 +47,7 @@ Add to a table's `nodes[]` in a blueprint definition to auto-create triggers:
 }
 ```
 
-This creates INSERT and UPDATE triggers that enqueue a `process_invoice` job with `{ id: row.id }` as the payload.
+Creating or updating an invoice queues a `process_invoice` job with `{ id: row.id }` as the payload.
 
 ### Configuration Reference
 
@@ -72,11 +57,11 @@ This creates INSERT and UPDATE triggers that enqueue a `process_invoice` job wit
 | `payload_strategy` | `"row"` \| `"row_id"` \| `"fields"` \| `"custom"` | `"row_id"` | How to build the job payload |
 | `payload_fields` | string[] | — | Column names for `fields` strategy |
 | `payload_custom` | object | — | Key-to-column mapping for `custom` strategy |
-| `events` | `("INSERT" \| "UPDATE" \| "DELETE")[]` | `["INSERT", "UPDATE"]` | Which DML events fire the trigger |
+| `events` | `("INSERT" \| "UPDATE" \| "DELETE")[]` | `["INSERT", "UPDATE"]` | Which row operations can queue a job |
 | `watch_fields` | string[] | — | For UPDATE: only fire when these columns change |
-| `condition_field` | string | — | Shorthand: column for a simple equality WHEN clause |
+| `condition_field` | string | — | Shorthand: column for a simple equality condition |
 | `condition_value` | string | — | Shorthand: value to match for `condition_field` |
-| `conditions` | object \| array | — | Compound conditions for WHEN clause (see below) |
+| `conditions` | object \| array | — | Compound conditions for queuing the job (see below) |
 | `include_old` | boolean | `false` | Include OLD row in UPDATE payload |
 | `include_meta` | boolean | `false` | Include table/schema metadata in payload |
 | `job_key` | string | — | Static key for upsert semantics (deduplication) |
@@ -91,7 +76,7 @@ This creates INSERT and UPDATE triggers that enqueue a `process_invoice` job wit
 
 ### Compound Conditions
 
-The `conditions` parameter accepts a structured JSON syntax for complex WHEN clauses. Column types are resolved automatically from the PostgreSQL schema — values in JSON are cast to the correct type at generation time. This system is shared with `EventTracker` (see [`constructive-events`](../constructive-events/SKILL.md)) — both use the same `build_condition_ast()` function and `conditionProperties` schema.
+The `conditions` parameter accepts structured JSON to decide whether a row change queues a job. Supply values compatible with the referenced fields. `EventTracker` supports the same condition syntax; see [`constructive-events`](../constructive-events/SKILL.md).
 
 **Leaf condition:**
 ```typescript
@@ -153,7 +138,7 @@ See [references/common-patterns.md](references/common-patterns.md) for full blue
 
 ## ProcessFileEmbedding Blueprint Node
 
-Generic, MIME-scoped embedding node for file/storage tables. Composes SearchVector + JobTrigger + ProcessChunks internally. Supports two modes:
+Generates embeddings for file or storage rows matching the configured MIME patterns. Supports two modes:
 
 - **Direct mode** (default): whole-file to single vector (e.g., CLIP for images). No `extraction` config.
 - **Extract mode**: file to text to chunks to per-chunk vectors. Enabled by providing `extraction` config.
@@ -275,7 +260,7 @@ Multiple instances can coexist on the same table with different MIME scopes, fie
 
 > For an `image` / `upload` field on your own table, state the lane on the field instead (`"processing": { "embedding": true }`); image versions run by default. See [`constructive-storage` → file-columns.md](../constructive-storage/references/file-columns.md).
 
-Image-specific preset of ProcessFileEmbedding. Delegates entirely to ProcessFileEmbedding with image-oriented defaults.
+Generates image embeddings with image-oriented defaults.
 
 ```typescript
 // Minimal — uses all defaults (512 dimensions, image/%)
@@ -297,11 +282,11 @@ Image-specific preset of ProcessFileEmbedding. Delegates entirely to ProcessFile
 | `task_identifier` | `'embedding:process_file_embedding'` | `'embedding:process_file_embedding'` |
 | `mime_patterns` | `['image/%']` | `['image/%']` |
 
-All ProcessFileEmbedding parameters are accepted and forwarded through. You can use ProcessImageEmbedding with `extraction` to enable OCR-based text extraction from images.
+`ProcessImageEmbedding` accepts the same parameters as `ProcessFileEmbedding`. Set `extraction` to enable OCR-based text extraction from images.
 
 ## ProcessChunks Blueprint Node
 
-Standalone chunking node that creates a child chunks table for any parent table. Composed internally by ProcessFileEmbedding (enabled by default in extract mode), but can also be used standalone.
+Use `ProcessChunks` to split a parent row's text into chunks for embedding. File embedding in extract mode also produces chunks by default.
 
 The chunks table gets:
 - FK to parent (CASCADE delete)
@@ -310,7 +295,7 @@ The chunks table gets:
 - `embedding vector(N)` with HNSW index
 - `metadata` jsonb
 - RLS policies inherited from parent
-- Optional job trigger for automatic chunking
+- Optional automatic chunking when parent rows change
 
 ### Standalone Usage
 
@@ -363,7 +348,7 @@ The runtime consists of three packages:
 
 ### Job Flow
 
-1. **Trigger fires** -> inserts row into `app_jobs.jobs`
+1. A matching row change queues a job.
 2. **Worker polls** -> picks up job by `task_identifier`
 3. **Worker POSTs** -> `${KNATIVE_SERVICE_URL}/${task_identifier}` with JSON payload
 4. **Function executes** -> returns success/failure

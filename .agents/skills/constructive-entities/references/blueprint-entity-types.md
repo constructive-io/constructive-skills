@@ -291,7 +291,7 @@ This produces `agent_thread`, `agent_message`, etc. instead of
 
 ### Security model
 
-- **Private tables** (thread, message, task, plan): `AuthzMemberOwner` — actor must own the row AND be a member of the entity (via SPRT)
+- **Private tables** (thread, message, task, plan): `AuthzMemberOwner` — actor must own the row AND be a member of the entity
 - **Shared tables** (prompt, resource, agent, persona): `AuthzEntityMembership` — any entity member can read/write
 - **App-level fallback** (no entity_table_id): uses `AuthzDirectOwner` for private tables, `AuthzAppMembership` for shared tables
 - **RLS inheritance** (when `has_plans`): `owner_id` + `entity_id` cascade via DataInheritFromParent: thread → plan → task

@@ -158,7 +158,7 @@ constructive public:blueprint-construction get <construction-id>
 **Behavior of the build (the job):** moves the row to `constructing`, then:
 1. **Phase 0 — Entity Types:** For each entry in `definition.entity_types[]`:
    - Creates dynamic entity types (channels, teams, data rooms) via `entity_type_provision`
-   - Provisions membership tables, capabilities, and entity-scoped storage
+   - Enables entity membership, capabilities, and entity-scoped storage
 3. **Phase 0.5 — Storage:** For each entry in `definition.storage[]`:
    - `scope: "app"` (default): provisions app-level storage (`app_buckets`/`app_files`)
    - `scope: "org"`: provisions per-org/user storage (`org_buckets`/`org_files` with `owner_id`), creates AFTER INSERT seed trigger on entity table

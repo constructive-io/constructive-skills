@@ -16,7 +16,6 @@ Related skills:
 - **`constructive-events`**: Achievement rewards and [trust-ladder rungs](../../constructive-events/references/trust-ladders.md) grant `limit_credits` when levels are achieved
 - **`constructive-platform`**: Blueprint provisioning overview
 - **`entity-types-and-provisioning`**: Entity types and `membership_types` in blueprints
-- **`constructive-db-limits`**: SQL-level architecture reference (internal implementation)
 
 ---
 
@@ -39,7 +38,7 @@ Limits are provisioned per-scope via `membership_types` in a blueprint:
 }
 ```
 
-Setting `has_limits: true` provisions the limits module for that entity scope (creates the limits tables, aggregate tables, caps tables, and all enforcement functions).
+Set `has_limits: true` to enable limits for that entity scope.
 
 The built-in `app` (type 1) and `org` (type 2) scopes get limits automatically when the database is provisioned with `["limits_module", {"scope": "app"}]` and `["limits_module", {"scope": "org"}]`.
 
@@ -88,9 +87,9 @@ Add `LimitEnforceCounter` to a table's `nodes` array to enforce per-user usage l
 | `events` | text[] | `['INSERT', 'DELETE']` | DML events: `INSERT`, `DELETE`, `UPDATE` |
 
 **Behavior per event:**
-- `INSERT` — BEFORE trigger: checks limit, increments counter. Rejects if over max.
-- `DELETE` — AFTER trigger: decrements counter.
-- `UPDATE` — BEFORE trigger: if `actor_field` changes, decrements old actor and increments new.
+- Creating a row increases the actor's count and is rejected if it would exceed the limit.
+- Deleting a row decreases the actor's count.
+- Changing `actor_field` moves the count from the old actor to the new actor.
 
 ---
 
@@ -133,9 +132,9 @@ Add `LimitEnforceAggregate` to enforce total usage across an entire entity (org,
 | `events` | text[] | `['INSERT', 'DELETE']` | DML events: `INSERT`, `DELETE`, `UPDATE` |
 
 **Behavior per event:**
-- `INSERT` — BEFORE trigger: checks aggregate limit, increments. Rejects if entity is over max.
-- `DELETE` — AFTER trigger: decrements aggregate counter.
-- `UPDATE` — BEFORE trigger: if `entity_field` changes, decrements old entity, increments new.
+- Creating a row increases the entity's count and is rejected if it would exceed the aggregate limit.
+- Deleting a row decreases the entity's count.
+- Changing `entity_field` moves the count from the old entity to the new entity.
 
 **Key difference:**
 - `LimitEnforceCounter` asks whether actor Y has capacity, optionally within an entity.
@@ -186,7 +185,7 @@ Add `LimitEnforceFeature` to gate inserts behind a boolean feature toggle:
 
 ### 4. Sliding-window rate enforcement (`LimitEnforceRate`)
 
-`LimitEnforceRate` attaches a `BEFORE` trigger that checks all configured rate scopes—entity, actor within entity, and actor—in one call. Which scopes enforce depends on the rows provisioned in the rate-window limits tables.
+`LimitEnforceRate` enforces the configured sliding-window limits for the entity, the actor within the entity, or the actor, depending on the rate-limit plan.
 
 ```json
 {
@@ -242,7 +241,7 @@ This node requires a provisioned billing module. It tracks billable usage; use a
 
 ### 6–8. Threshold warnings
 
-The three warning nodes attach `AFTER INSERT` triggers. They check thresholds configured in the limits warning tables, enqueue a background job on the first crossing, and use warning state to deduplicate repeated notifications. They do not reject the insert.
+A create that first reaches a configured threshold queues a background notification. Repeated events at the same threshold do not queue another warning, and warnings do not reject the create.
 
 | Node | Required key | Other source-defined parameters | Requirement |
 |---|---|---|---|
@@ -281,7 +280,7 @@ When the target table doesn't have `entity_id` directly but references it throug
 }
 ```
 
-This generates a trigger that does `SELECT channels.entity_id FROM channels WHERE channels.id = NEW.channel_id` at runtime, baked as a static SQL join (resolved at provision time, not dynamic SQL).
+Here, the limit applies to the entity associated with the selected channel.
 
 | Field | Required | Description |
 |-------|----------|-------------|
@@ -423,7 +422,7 @@ await db.appLimitCredit.create({
 }).execute();
 ```
 
-**Achievement-based credits:** When using the events module (`has_levels: true`), credits can be granted automatically when achievements are earned. The `tg_achievement_reward` trigger inserts into `limit_credits` with `reason: 'achievement:{level_name}'`. See [`constructive-events`](../../constructive-events/SKILL.md) for configuring achievement rewards.
+**Achievement-based credits:** With `has_levels: true`, earned achievements can grant configured limit credits. See [`constructive-events`](../../constructive-events/SKILL.md) for configuring achievement rewards.
 
 ### Credit Codes (Self-Service Redemption)
 
@@ -445,7 +444,7 @@ await db.appLimitCreditCodeItem.create({
   select: { id: true }
 }).execute();
 
-// User redeems (trigger validates + cascades to limit_credits)
+// Redeem the code to claim its configured limit credits
 await db.appLimitCreditRedemption.create({
   data: { creditCodeId: code.id, entityId: userOrgId },
   select: { id: true }
@@ -642,7 +641,7 @@ await db.orgLimitCap.create({
 - The org as a whole can have up to 10,000 docs (`LimitEnforceAggregate`).
 - The table accepts inserts only when `enable_documents` is enabled (`LimitEnforceFeature`).
 
-All enforcement happens automatically via database triggers. No application code needed beyond the initial ORM setup.
+Once configured, limits are enforced automatically; the application does not need a separate enforcement step.
 
 ---
 

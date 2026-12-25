@@ -1,25 +1,12 @@
 # Realtime Subscriptions
 
-Constructive provides built-in realtime subscription support through the `DataRealtime` node type and the `realtime_module`. Tables opt in to realtime by adding `DataRealtime` to their blueprint `nodes[]` — the platform handles subscriber table creation, RLS policy derivation, change tracking, and partition management automatically.
-
-## How It Works (SDK Perspective)
-
-1. **Add `DataRealtime`** to any table's `nodes[]` in its blueprint definition.
-2. The `DataRealtime` provisioner creates the shared `realtime_module` when the database does not have one yet.
-3. The platform creates a **subscriber table** in `subscriptions_public` for that source table.
-4. **SELECT policies** on the source table are analyzed and used to derive RLS policies on the subscriber table — subscribers can only see changes they're authorized to read.
-5. **Statement-level triggers** (`emit_change()`) fire on INSERT/UPDATE/DELETE and write events to a partitioned change log, plus emit per-table NOTIFY signals for low-latency delivery.
+Add `DataRealtime` to a table's Blueprint `nodes[]` to make its changes available through GraphQL subscriptions. Clients receive only changes they are authorized to read.
 
 ## Enabling Realtime
 
 ### Step 1: Add `DataRealtime`
 
-No current official backend preset contains `realtime_module`. Add `DataRealtime` to the table definition instead: the backend provisioner checks for the shared module and creates it when absent. Do not copy or extend a preset module array for this capability.
-
-The `realtime_module` provisions shared infrastructure:
-- A `subscriptions_public` schema for subscriber tables
-- A partitioned `change_log` table for durable event storage
-- Partition lifecycle management (automatic creation and rotation)
+Use the table's `DataRealtime` node instead of changing a backend preset. The node enables the realtime capability when needed.
 
 ### Step 2: Configure the table node
 
@@ -52,16 +39,14 @@ In your blueprint definition, add `DataRealtime` to the table's `nodes[]`:
 }
 ```
 
-This creates:
-- `subscriptions_public.messages_subscriber` — the subscriber table with RLS policies derived from the source table's SELECT policies
-- Statement-level triggers on `messages` that call `emit_change()` on INSERT, UPDATE, and DELETE
+This enables subscriptions to creates, updates, and deletes on `messages` for authorized users.
 
 ### DataRealtime Options
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `operations` | `string[]` | `['INSERT', 'UPDATE', 'DELETE']` | Which DML operations to track |
-| `ephemeral` | `boolean` | `false` | Skip change_log writes; deliver via pg_notify directly |
+| `ephemeral` | `boolean` | `false` | Best-effort delivery; missed events cannot be replayed |
 | `subscriber_table_name` | `string` | `{source_table}_subscriber` | Custom name for the subscriber table |
 
 **Tracking only inserts and deletes:**
@@ -99,24 +84,19 @@ A table you did not declare — the agent module's `agent_message`, the storage 
 }
 ```
 
-That is how an agent chat becomes live: every message written to a thread reaches subscribers, so a client renders the assistant's reply as it lands instead of polling. The subscriber table inherits the source table's SELECT policies whether they came from the blueprint or from the module's own security, so the thread's access rules carry onto the subscription rather than the lane being open.
+That is how an agent chat becomes live: every message written to a thread reaches subscribers, so a client renders the assistant's reply as it lands instead of polling. Subscription access follows the source table's read permissions.
 
 Name the table by role rather than by `table_name` + `schema_name`: a `table_name` that matches nothing is a declaration, so a near-miss creates an empty table and puts the realtime lane on that. See [Referencing a module-generated table](../../constructive-blueprints/references/blueprint-definition-format.md#referencing-a-module-generated-table).
 
 ## Ephemeral Realtime
 
-Ephemeral mode (`ephemeral: true`) is designed for high-frequency, low-durability signals — cursor positions, presence indicators, typing status, live counters — where writing every event to `change_log` would create unnecessary WAL/write overhead.
+Use `ephemeral: true` for high-frequency signals such as cursor positions, presence, and typing status.
 
-### How It Differs from Normal Mode
-
-| | Normal mode | Ephemeral mode |
+| | Default mode | Ephemeral mode |
 |---|---|---|
-| **Data path** | DML → `emit_change()` → INSERT change_log + pg_notify(wake) → `drain_changes()` → WebSocket | DML → `emit_change_ephemeral()` → pg_notify(full payload) → WebSocket |
-| **Durability** | Events persisted in partitioned change_log | No persistence — fire-and-forget |
-| **Catch-up** | Clients reconnect and poll from last cursor | No catch-up — missed events are gone |
-| **Write cost** | One INSERT per event into change_log | Zero writes |
-| **Subscriber table** | Created with RLS policies | Created with RLS policies (identical) |
-| **Security** | RLS enforced at delivery time (drain reads subscriptions) | RLS enforced at subscription time (INSERT into subscriber table) |
+| **Delivery** | At least once | Best effort |
+| **Catch-up** | Resume from the last cursor after reconnecting | Missed events cannot be replayed |
+| **Access** | Only authorized subscribers receive changes | Only authorized subscribers receive changes |
 
 ### Blueprint Usage
 
@@ -140,12 +120,7 @@ Ephemeral mode (`ephemeral: true`) is designed for high-frequency, low-durabilit
 
 ### Overflow Safety
 
-The ephemeral trigger includes overflow detection to stay within PostgreSQL's 8KB NOTIFY payload limit:
-
-- **Row count overflow**: If a single statement affects > 50 rows, the payload is `{ op: 'INSERT', overflow: true, count: N }` instead of full row data.
-- **Byte size overflow**: If the serialized row data exceeds 7500 bytes, the same overflow marker is sent.
-
-Clients receiving an overflow payload should refetch the current state rather than applying individual row changes.
+Large batches may produce an overflow marker instead of individual row changes. If you receive one, refetch current state rather than applying individual updates.
 
 ### When to Use Ephemeral vs Normal
 
@@ -161,44 +136,13 @@ Clients receiving an overflow payload should refetch the current state rather th
 - Audit-critical tables
 - Tables where clients may reconnect and need to catch up
 
-## How Subscription Security Works
+## Subscription Access and Delivery
 
-Subscriber tables inherit security from the source table automatically. The platform inspects the source table's **SELECT policies** and derives equivalent RLS policies for the subscriber table. This means:
+- A user can subscribe to changes they are authorized to read. If they lose access to the source data, their subscription stops returning those changes. No separate policy is required.
+- Default delivery is at least once, so clients should handle duplicates. Reconnecting clients can catch up from their last cursor.
+- Ephemeral delivery is best effort; events missed during a disconnect cannot be replayed.
 
-- If a user can SELECT rows from `messages` (because they're a channel member), they can subscribe to changes on `messages`.
-- If a user loses SELECT access (removed from the channel), their subscription stops returning results.
-- No manual policy configuration is needed on the subscriber table.
-
-## Change Delivery
-
-Changes flow through two complementary paths:
-
-1. **NOTIFY signals** — low-latency PostgreSQL NOTIFY on a per-table channel for immediate push to connected clients. Includes row IDs in the payload with overflow detection for large batches.
-2. **Change log polling** — a partitioned `change_log` table provides durable, ordered event storage. Clients that missed NOTIFY events (disconnection, restart) can catch up by polling from their last-seen cursor position.
-
-This dual-path design provides **at-least-once delivery**: NOTIFY for speed, change log for reliability.
-
-**Ephemeral mode** uses only path 1 (NOTIFY with full JSONB payload). There is no change log, so delivery is best-effort — if a client is disconnected when the event fires, it's gone.
-
-## Partitions
-
-The `realtime_module` uses PostgreSQL native partitioning for the change log table. Partitions are managed automatically:
-
-- **Range partitioning** on timestamp — new partitions are created as needed
-- **Automatic rotation** — old partitions are detached and dropped based on retention policy
-- **No manual partition management required** — the platform handles creation, attachment, and cleanup
-
-### Declarative Partition Support
-
-Tables in Constructive can also be declared as partitioned at the blueprint level. When a table is marked as partitioned, the platform:
-
-1. Creates the table with the appropriate PostgreSQL partition strategy (range, list, or hash)
-2. Manages partition lifecycle (creation, attachment, detachment)
-3. Handles the constraint that partitioned tables cannot have unique indexes that don't include the partition key
-
-This is used internally by `realtime_module` for the change log, but the partition infrastructure is general-purpose and available for any table that benefits from partitioning (e.g., time-series data, large append-only tables, multi-tenant data separation).
-
-### Step 3: Enable realtime on the server
+## Enable Realtime on the Server
 
 Set `enable_realtime` in your database settings (or per-API settings). The server includes the realtime subscription plugin only when this is `true`.
 

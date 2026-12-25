@@ -8,12 +8,7 @@ Built-in PostgreSQL full-text search with stemming, ranking, and phrase matching
 
 ### Recommended: Declarative Full-Text Search (`db.fullTextSearch.create`)
 
-The preferred way to set up TSVector search is through Constructive's `fullTextSearch` model. This inserts a row into the metaschema `full_text_search` table, which automatically:
-
-1. Creates a trigger function that builds the tsvector from your source text fields
-2. Creates INSERT and UPDATE triggers so the tsvector column stays in sync
-3. Applies optional per-field weights (A-D) for ranking priority
-4. Supports per-field language configurations for stemming
+Use Constructive's `fullTextSearch` model to keep a search field synchronized with the source text. Configure per-field weights (A–D) for ranking and languages for stemming.
 
 #### Step 1: Create a tsvector field on your table
 
@@ -46,7 +41,7 @@ const indexResult = await db.index.create({
 
 #### Step 3: Declare the full-text search configuration
 
-This is the key step. Instead of writing a manual trigger, call `db.fullTextSearch.create()` to declare which source text fields populate the tsvector column, with weights and language configs:
+Call `db.fullTextSearch.create()` to declare the text sources, weights, and language settings for the search field:
 
 ```typescript
 const ftsResult = await db.fullTextSearch.create({
@@ -69,13 +64,7 @@ The `fieldIds`, `weights`, and `langs` arrays must all have the same length — 
 - **C** = normal priority (e.g., body text)
 - **D** = low priority (e.g., metadata, tags)
 
-After this call, the metaschema trigger generator creates the trigger function and triggers in the private schema. Any INSERT or UPDATE on the articles table will automatically recompute the `search_tsv` column from the weighted source fields.
-
-### Alternative: Manual Setup (without metaschema triggers)
-
-If you need custom trigger logic or don't want the metaschema managing the triggers, you can create the tsvector field and GIN index (Steps 1-2 above) and write your own trigger function to populate the tsvector column.
-
----
+After setup, creating or updating an article refreshes its `search_tsv` value from the configured source fields.
 
 ## Querying TSVector Search via SDK
 
@@ -165,7 +154,7 @@ const configs = await db.fullTextSearch.findMany({
 
 ### Update a configuration
 
-Changing the source fields, weights, or languages causes the trigger generator to drop the old triggers and create new ones:
+Update the configuration to change the source fields, weights, or languages for future writes:
 
 ```typescript
 await db.fullTextSearch.update({
@@ -181,7 +170,7 @@ await db.fullTextSearch.update({
 
 ### Delete a configuration
 
-Deleting the full-text search row removes the auto-generated triggers and function:
+Delete the configuration to stop automatically refreshing the search field:
 
 ```typescript
 await db.fullTextSearch.delete({
@@ -214,10 +203,10 @@ The rank score is a `Float` — higher values indicate better matches. It is `nu
 ## Common Gotchas
 
 1. **Array length mismatch**: `fieldIds`, `weights`, and `langs` must have the same number of elements. Mismatched lengths will cause an error.
-2. **Don't manually create GIN indexes on tsvector and also use `db.fullTextSearch.create()`** — create the GIN index yourself (Step 2) and let `fullTextSearch.create()` handle the trigger. The metaschema does not auto-create the GIN index for you.
+2. **Create the GIN index explicitly**: Use Step 2 to add the index; `db.fullTextSearch.create()` maintains the search field but does not create the index.
 3. **Language choice matters**: Using `'simple'` skips stemming entirely (useful for proper nouns, tags, identifiers). Using `'english'` applies English stemming rules. Mismatched language between indexing and querying produces zero results.
-4. **Updating source fields requires a backfill**: After calling `db.fullTextSearch.update()` to change `fieldIds`/`weights`/`langs`, existing rows are not automatically re-indexed. The new triggers only fire on future INSERT/UPDATE. To backfill, touch each row (e.g., update a timestamp column).
-5. **One tsvector field = one `fullTextSearch` config**: Each tsvector column should have exactly one `fullTextSearch` configuration. Creating multiple configs pointing to the same tsvector field will produce conflicting triggers.
+4. **Updating source fields requires a backfill**: After calling `db.fullTextSearch.update()` to change `fieldIds`/`weights`/`langs`, existing rows are not automatically re-indexed. The new configuration applies to future creates and updates. To backfill, touch each row (e.g., update a timestamp column).
+5. **One tsvector field = one `fullTextSearch` config**: Each tsvector column should have exactly one `fullTextSearch` configuration. Use one configuration per destination field.
 6. **`fieldId` vs `fieldIds`**: `fieldId` (singular) is the tsvector destination column. `fieldIds` (plural) are the source text columns that populate it. Don't confuse them.
 
 ---
@@ -227,6 +216,6 @@ The rank score is a `Float` — higher values indicate better matches. It is `nu
 - Keyword search with stemming ("running" matches "run", "ran")
 - Weighted multi-field search (title weighted higher than body)
 - Phrase and proximity matching
-- When you want Constructive to manage the tsvector population triggers automatically via `db.fullTextSearch.create()`
+- When you want Constructive to keep the tsvector field up to date via `db.fullTextSearch.create()`
 
 For better relevance ranking on document-heavy tables, consider BM25 (`references/bm25.md`).

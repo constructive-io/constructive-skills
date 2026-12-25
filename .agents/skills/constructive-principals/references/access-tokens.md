@@ -137,7 +137,7 @@ Revoking a standing key therefore also kills every agent run that was bootstrapp
 | `jwt.claims.intent` | The `intent` string passed at mint (NULL if omitted) |
 | `jwt.claims.root_session_id` / `parent_session_id` | Session lineage for audit |
 
-There is **no** permission claim and **no** `session_depth` claim. Authority is derived live from the principal's SPRT rows and RLS on every request; tokens never carry capability bits, so narrowing a principal takes effect immediately without re-minting.
+There is **no** permission claim and **no** `session_depth` claim. Each request uses the principal's current permissions. Narrowing those permissions takes effect immediately without issuing a new token.
 
 ## Standing API keys: TTL caps
 

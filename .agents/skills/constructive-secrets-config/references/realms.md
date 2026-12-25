@@ -93,15 +93,6 @@ readable identity row whose id is the realm of a write-only secret.
   keys are required; the *instance* chooses the realm. That separation is what
   lets one definition serve many lanes.
 
-## Where the internals live
+## Related Guidance
 
-Realm is a lane *within* whichever store holds the value, so read
-[`secret-stores.md`](./secret-stores.md) alongside this: the internal stores key a
-lane by scope + name + realm, the namespace-backed infra stores add the namespace.
-
-The database-level mechanics — the uniqueness rules with
-`NULLS NOT DISTINCT`, the getter fallback SQL, the requirements gate, the
-`register_push_channel` RPC, and how cloud functions fetch per-entity realms at
-runtime — are documented in **constructive-db** at
-`docs/architecture/realms.md`. This skill is the SDK/ORM-level view; that doc is
-the implementation reference.
+See [Secret Stores](./secret-stores.md) for choosing the right store and scope for a realm.

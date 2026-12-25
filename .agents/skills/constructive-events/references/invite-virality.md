@@ -22,20 +22,13 @@ All three flags must be set on the entity type:
 
 | Flag | Required | Purpose |
 |------|----------|---------|
-| `has_invites` | **Yes** | Provisions invite tables (`{prefix}_invites`, `{prefix}_claimed_invites`) |
+| `has_invites` | **Yes** | Enables creating and claiming invitations |
 | `has_levels` | **Yes** | Provisions events module (events, aggregates, levels, achievements) |
-| `has_invite_achievements` | **Yes** | Attaches EventTracker to `claimed_invites` + wires invitee achievement trigger |
+| `has_invite_achievements` | **Yes** | Credits inviters for claims and achievements by their invitees |
 
 ## Tier 1: Simple Invite Tracking
 
-When `has_invite_achievements: true`, the system auto-attaches an `EventTracker` to the `{prefix}_claimed_invites` table:
-
-- **event_name:** `"invite_claimed"`
-- **events:** `["INSERT"]`
-- **actor_field:** `"sender_id"` (credits the SENDER, not the receiver)
-- **auto_register_type:** `true`
-
-This means every time someone claims an invite, the **inviter** (sender) gets an `invite_claimed` event. No manual EventTracker configuration needed.
+When `has_invite_achievements: true`, each successful invite claim credits the inviter, not the recipient, with an `invite_claimed` event. No manual `EventTracker` configuration is needed.
 
 ### Example: "Invite 5 friends" achievement
 
@@ -87,12 +80,7 @@ This means every time someone claims an invite, the **inviter** (sender) gets an
 
 The meta tier rewards inviters when their invitees earn achievements. This is the viral loop.
 
-When `has_invite_achievements: true`, a SECURITY DEFINER trigger (`tg_invitee_achievement`) fires AFTER INSERT on `level_grants`. It:
-
-1. Looks up who invited the achiever via the `claimed_invites` table
-2. If the achiever was invited by someone, records an event: `invitee_achieved_{level_name}` attributed to the inviter
-
-The event name is auto-generated: `invitee_achieved_` + the level name that was just earned.
+With `has_invite_achievements: true`, an invitee earning a level credits their inviter with `invitee_achieved_{level_name}`. An achievement earned by someone without an inviter does not produce this event.
 
 ### Example: "Mentor" achievement
 
@@ -120,12 +108,7 @@ The event name is auto-generated: `invitee_achieved_` + the level name that was 
 }
 ```
 
-When User B (invited by User A) earns `getting_started`:
-1. `level_grants` row inserted for User B
-2. `tg_invitee_achievement` fires → finds User A as inviter
-3. `record_event('invitee_achieved_getting_started', user_a_id)` called
-4. User A's aggregate for `invitee_achieved_getting_started` increments
-5. When User A accumulates 3 such events → `mentor` achievement → 50 credits
+When User B earns `getting_started`, User A gets one `invitee_achieved_getting_started` event as their inviter. Three qualifying events earn User A the `mentor` achievement and its 50 credits.
 
 ## Full Virality Chain
 
@@ -143,7 +126,7 @@ User A invites User B
 
 ## Multi-Level Referral Chains (EventReferral + max_depth)
 
-For MLM-style referral rewards that go beyond direct inviters, use `EventReferral` with `max_depth > 1` on table nodes. This walks the `claimed_invites` chain up to N levels:
+For MLM-style referral rewards that go beyond direct inviters, use `EventReferral` with `max_depth > 1` on table nodes. This can credit up to that many ancestors in the invitation chain:
 
 ```
 User A invites B, B invites C, C invites D
@@ -158,12 +141,7 @@ This is separate from `has_invite_achievements` (which only tracks invite claims
 
 ## Entity-Scoped Invites
 
-Each entity type gets its own independent invite achievement tracking. If both `app` and `org` have `has_invite_achievements: true`:
-
-- `app_claimed_invites` → EventTracker with `invite_claimed` events for app scope
-- `org_claimed_invites` → EventTracker with `invite_claimed` events for org scope
-- `app_level_grants` → invitee achievement trigger for app scope
-- `org_level_grants` → invitee achievement trigger for org scope
+Invite tracking is independent for each enabled scope. App invite activity counts toward app achievements; org invite activity counts toward achievements for the relevant org.
 
 Achievements reference their entity scope via `entity_prefix`:
 

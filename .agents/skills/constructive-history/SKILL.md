@@ -1,6 +1,6 @@
 ---
 name: constructive-history
-description: "Row history / temporal versioning — the DataHistory blueprint node (append-only <table>_history companion recorded by AFTER triggers), optional pg_partman range partitioning with a retention window, and the graphile-history plugin that adds history, versionAt, versionsBetween, and restore<Table>Version to the GraphQL API. Use when asked to 'add row history', 'audit log', 'track changes to a table', 'version history', 'point-in-time query', 'time-travel', 'as-of query', 'restore a previous version', 'roll back a row', 'DataHistory', 'versionAt', 'versionsBetween', 'restoreVersion', 'history retention', or when working with history/versioning in blueprints or the SDK."
+description: "Row history / temporal versioning — the DataHistory blueprint node and its optional retention window, and the graphile-history plugin that adds history, versionAt, versionsBetween, and restore<Table>Version to the GraphQL API. Use when asked to 'add row history', 'audit log', 'track changes to a table', 'version history', 'point-in-time query', 'time-travel', 'as-of query', 'restore a previous version', 'roll back a row', 'DataHistory', 'versionAt', 'versionsBetween', 'restoreVersion', 'history retention', or when working with history/versioning in blueprints or the SDK."
 compatibility: "Constructive platform; graphile-history enabled via createConstructivePreset({ enableHistory: true })."
 metadata:
   author: constructive-io
@@ -9,10 +9,10 @@ metadata:
 
 # Constructive History
 
-Per-row version history at every layer — database trigger, GraphQL API, and SDK. Two pieces compose:
+Configure row history in Blueprint and query or restore versions through GraphQL or the SDK.
 
-- **`DataHistory`** — a blueprint node that creates an append-only `<table>_history` companion. Every INSERT/UPDATE/DELETE on the source row appends a version row via an `AFTER` trigger (NEW-append: INSERT/UPDATE store the new row, DELETE stores a tombstone). The history table copies the source columns as plain nullable columns with **no keys or constraints**, plus a `recorded_at` timestamp and a `history_op` marker. Optionally range-partitioned by `recorded_at` (pg_partman) with a retention window so history is kept for a while — not forever.
-- **`graphile-history`** — the PostGraphile v5 plugin that discovers `@history`-tagged tables and adds version reads (`history`, `versionAt`, `versionsBetween`) and a `restore<Table>Version` mutation, all enforced under the caller's RLS.
+- **`DataHistory`** records versions on create, update, and delete. A delete records a tombstone. Configure retention if you do not need to keep history indefinitely.
+- **`graphile-history`** exposes `history`, `versionAt`, `versionsBetween`, and `restore<Table>Version`. The caller's access policies apply.
 
 ## When to Apply
 
@@ -43,7 +43,7 @@ Use this skill when:
 }
 ```
 
-Creates `posts_history` — a nullable copy of every source column (minus `exclude_fields`), plus `recorded_at timestamptz` and `history_op text`. A composite index `(pk…, recorded_at)` backs per-row lookups. The source table is stamped with an `@history` smart tag; the history table is read-only in GraphQL (`@behavior -insert -update -delete`).
+The configured versions include the source fields except those excluded by `exclude_fields`, with a timestamp and operation marker. GraphQL history is read-only by default.
 
 **Requires a primary key.** Per-row `versionAt` / `versionsBetween` / restore key on the source primary key, so a table with no PK is rejected (`DATA_HISTORY_REQUIRES_PK`). Composite primary keys are fully supported. A history table cannot itself have a history table (`DATA_HISTORY_ON_HISTORY_TABLE`).
 
@@ -52,14 +52,14 @@ Creates `posts_history` — a nullable copy of every source column (minus `exclu
 | Param | Default | Purpose |
 |-------|---------|---------|
 | `table_suffix` | `"_history"` | Suffix for the companion table name |
-| `recorded_at_field` | `"recorded_at"` | Version-timestamp column (also the partition key) |
+| `recorded_at_field` | `"recorded_at"` | Version-timestamp field |
 | `operation_field` | `"history_op"` | `INSERT` \| `UPDATE` \| `DELETE` marker |
 | `exclude_fields` | `[]` | Source columns to omit (e.g. large jsonb/vector) |
 | `copy_mutation_policies` | `false` | Also clone INSERT/UPDATE/DELETE RLS (default clones SELECT only) |
-| `partitioned` | `false` | Range-partition the history table by `recorded_at` (pg_partman) |
-| `partition_interval` | `"1 month"` | pg_partman partition interval |
-| `retention` | `"12 months"` | Drop partitions older than this via `run_maintenance` (empty = keep forever) |
-| `premake` | `2` | Future partitions pg_partman pre-creates |
+| `partitioned` | `false` | Enable partitioned history |
+| `partition_interval` | `"1 month"` | Time span covered by each partition |
+| `retention` | `"12 months"` | Retention window (empty = keep forever) |
+| `premake` | `2` | Number of future time intervals to prepare |
 
 SELECT policies are cloned from the source table's secure provision, so history rows are visible under the same RLS as the source.
 
@@ -95,7 +95,7 @@ query {
 
 mutation {
   # rewrite the live row from a historical version; reinsert restores a deleted row.
-  # The restore writes through the source table, so the trigger records it as a NEW version.
+  # Restoring a row records a new version.
   restorePostVersion(input: { id: 1, recordedAt: "2024-02-15T00:00:00Z" }) {
     version { title }
     restored { title body }
@@ -103,7 +103,7 @@ mutation {
 }
 ```
 
-The restore `input` carries the source primary key (all columns for a composite PK), the `recordedAt` of the target version, and optional `reinsert`. All reads/writes run through the request's `withPgClient` + `pgSettings`, so RLS and mutation policies are enforced exactly as for any other operation.
+The restore `input` carries the source primary key (all columns for a composite PK), the `recordedAt` of the target version, and optional `reinsert`. Read and mutation access policies apply to history operations.
 
 ## SDK / ORM
 
@@ -127,11 +127,10 @@ await db.query.restorePostVersion({
 }).unwrap();
 ```
 
-Never bypass this surface with raw SQL against `posts_history` — the history table is written only by the trigger and read through RLS-enforced GraphQL.
+Use the public GraphQL or SDK operations to read and restore versions.
 
 ## Cross-References
 
-- **SQL internals** (generator, trigger, index, partitions): `constructive-db-history` in the constructive-db repo (`.agents/skills/`)
 - **Blueprint definitions:** [`constructive-blueprints`](../constructive-blueprints/SKILL.md)
 - **ORM query patterns:** [`constructive-orm`](../constructive-orm/SKILL.md)
 - **RLS / effective authorization:** [`constructive-security`](../constructive-security/SKILL.md)

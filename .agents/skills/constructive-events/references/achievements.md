@@ -26,21 +26,9 @@ Achievements are defined at the blueprint level (not as table nodes) because the
 
 ## How Achievements Work
 
-### 1. Event Accumulation
-
-EventTracker nodes record events → `record_event()` calls `upsert_achievement()` which updates the `event_aggregates` table with running counts per user (or per user+entity).
-
-### 2. Achievement Checking
-
-`tg_check_achievements` fires after `event_aggregates` is updated. It calls `level_achieved()` which checks all requirements for all levels. When all requirements are met, it creates a `level_grants` row (with a unique constraint to prevent re-grants).
-
-### 3. Reward Granting
-
-`tg_achievement_reward` fires when a new `level_grants` row is created. It loops over `achievement_rewards` by `level_name` and grants credits (`limit_credits` or `meter_credits`) for each matching reward. This trigger is SECURITY DEFINER — users don't need direct write access to credits tables.
-
-### 4. Idempotency
-
-`grant_achievement` is a callable function that grants an achievement idempotently. The unique constraint on `level_grants(actor_id, level_name, period_start)` (or `+ entity_id` for entity variant) prevents double-granting within the same period. For non-periodic events, `period_start` defaults to a constant sentinel value, preserving earn-once semantics. For periodic events, a new `period_start` each period allows re-granting. The reward trigger fires once per grant.
+1. Named events count toward requirements for the actor and, when configured, their entity.
+2. An actor earns an achievement when all its requirements are met.
+3. A new achievement grant awards its configured limit or meter credits when the matching module is enabled. An achievement cannot grant duplicate rewards for the same actor, scope, and period.
 
 ## Achievement Fields
 
@@ -58,7 +46,7 @@ EventTracker nodes record events → `record_event()` calls `upsert_achievement(
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `event_name` | string | **Yes** | Event type name. Must match an EventTracker's `event_name`, a step name, or an auto-generated event like `invite_claimed`. |
-| `count` | integer | **Yes** | Number of events needed. The system checks `event_aggregates.count >= requirement.count`. |
+| `count` | integer | **Yes** | Number of events needed. |
 | `description` | string | No | Human-readable description of what this requirement entails. |
 
 ## Reward Fields
@@ -77,7 +65,7 @@ EventTracker nodes record events → `record_event()` calls `upsert_achievement(
 
 **`meter_credit`** — Grants credits to the billing module's `meter_credits` table. The `target_name` must match a meter slug from a provisioned `billing_module`. Requires both `events_module` and `billing_module` to be provisioned for the same database. These credits provide quota that is consumed by `record_usage()` calls.
 
-**`expires_interval` (meter_credit only):** When set, the reward trigger computes an expiration timestamp at grant time (current time + the interval). The billing module's lazy expiration system handles the rest — expired credits are automatically skipped during usage checks. Useful for time-limited referral rewards.
+**`expires_interval` (meter_credit only):** The credit expires after this interval, measured from the time it is granted.
 
 ```json
 {
@@ -199,19 +187,9 @@ When the user creates their 10th project → `prolific_creator` achievement unlo
 
 Event types can define a `period_interval` that resets aggregate counts each period. This enables per-period achievement re-qualification (e.g., "earn referral credit each billing cycle").
 
-### How It Works
+### Counting Windows
 
-1. **`event_types.period_interval`** — Optional interval (e.g., `'1 month'`, `'1 hour'`). When set, the event type uses periodic counting instead of lifetime counting.
-
-2. **`event_aggregates.period_start`** — Tracks the start of the current counting period. Set to `now()` on first event, refreshed when the period elapses.
-
-3. **Lazy reset** — When `record_event()` upserts an aggregate, it checks:
-   - If `period_start + period_interval <= now()` → the period has elapsed
-   - Reset `count` to the incoming value (instead of accumulating)
-   - Refresh `period_start` to `now()`
-   - Otherwise → accumulate normally
-
-This is the same lazy reset pattern used by the billing module's period-based credits.
+With `period_interval` set, the first event starts a counting window. When another event arrives after that window ends, it starts a new count. Without an interval, events accumulate toward the lifetime total.
 
 ### Registering Periodic Event Types
 
@@ -238,17 +216,11 @@ Non-periodic event types (the default) omit `periodInterval` — they count even
 
 ## Re-Triggerable Achievements
 
-When an event type has a `period_interval`, its aggregate count resets each period. This means an achievement's requirements can be re-met in a new period, resulting in a new `level_grants` row and a new reward grant.
+When an event type has a `period_interval`, its count resets in each new period. Meeting the requirements again in a new period earns a fresh grant and reward.
 
-### How It Works
+### When an Achievement Can Be Earned Again
 
-`level_grants` has a UNIQUE constraint that includes `period_start`:
-- **User variant:** `UNIQUE(actor_id, level_name, period_start)`
-- **Entity variant:** `UNIQUE(actor_id, entity_id, level_name, period_start)`
-
-When `tg_check_achievements` fires, it uses the aggregate's `period_start` (or a sentinel value for non-periodic events) when creating the `level_grants` row:
-- **Non-periodic aggregates** (`period_start = NULL`) → sentinel value is constant → earn-once semantics preserved (same UNIQUE key every time = duplicate is ignored)
-- **Periodic aggregates** → `period_start` changes each period → new UNIQUE key → new `level_grants` row → reward trigger fires again
+A lifetime achievement is earned once. A periodic achievement can grant its reward again only when the actor qualifies in a new counting period.
 
 ### Example: Recurring Referral Credits
 
@@ -288,19 +260,8 @@ await client.eventTypes.create({
 });
 ```
 
-Each billing period:
-1. Stripe `invoice.paid` webhook → webhook handler calls `record_event('billing.subscription_active', referrer_id)`
-2. Aggregate count resets to 1 (lazy reset), new `period_start`
-3. Achievement re-qualifies → new `level_grants` row with new `period_start`
-4. Reward trigger fires → new meter credit granted with 30-day expiration
-5. If referral churns → no webhook → no event → no new credit → old credit expires naturally
+Each billing period, the app records a `billing.subscription_active` event for the referrer after receiving Stripe's `invoice.paid` webhook. If this qualifies the referrer again, they earn a new credit that lasts 30 days. If the referral churns, there is no new qualifying event, and the previous credit expires.
 
-## Provisioning Order
+## Provisioning Requirements
 
-The build that `constructBlueprint()` enqueues processes achievements in Phase 7:
-1. Resolves the `events_module` for the given `entity_prefix` + `membership_type`
-2. Creates the level definition (name, description, priority)
-3. Creates one `level_requirement` per requirement entry (event_name + count)
-4. Creates one `achievement_reward` per reward entry (reward_type, target, amount)
-
-The events_module must already exist (Phase 0 entity types with `has_levels: true`), and limits must be provisioned (Phase 0 entity types with `has_limits: true`) for `limit_credit` reward grants to work. For `meter_credit` rewards, a `billing_module` must be provisioned for the same database.
+Enable `has_levels: true` for the achievement's entity scope. For `limit_credit` rewards, also enable `has_limits: true` on that scope. For `meter_credit` rewards, enable billing in the same database.

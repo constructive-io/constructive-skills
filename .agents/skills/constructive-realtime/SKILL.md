@@ -1,6 +1,6 @@
 ---
 name: constructive-realtime
-description: "Subscriptions, notifications, change_log, CursorTracker, ephemeral realtime — real-time data via GraphQL subscriptions, PostGraphile live queries, change tracking, and ephemeral pg_notify delivery. Use when asked to 'add subscriptions', 'real-time updates', 'live queries', 'notifications', 'change_log', 'CursorTracker', 'websocket', 'ephemeral realtime', 'pg_notify', 'high-frequency signals', or when working with real-time features in Constructive."
+description: "Subscriptions, notifications, change_log, CursorTracker, ephemeral realtime — real-time data via GraphQL subscriptions, PostGraphile live queries, and change tracking. Use when asked to 'add subscriptions', 'real-time updates', 'live queries', 'notifications', 'change_log', 'CursorTracker', 'websocket', 'ephemeral realtime', 'high-frequency signals', or when working with real-time features in Constructive."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -37,7 +37,7 @@ The `change_log` system records row-level changes (INSERT, UPDATE, DELETE) that 
 
 ### Ephemeral Realtime
 
-`DataRealtime({ ephemeral: true })` bypasses `change_log` entirely — events go straight from trigger → `pg_notify` → WebSocket with zero write overhead. Designed for high-frequency signals (cursor positions, presence indicators, live typing) where durability isn't needed.
+Set `ephemeral: true` in `DataRealtime` for best-effort delivery without replay. Use it for high-frequency signals such as cursor positions, presence, or live typing, where clients can miss an event without losing important state.
 
 ## References
 

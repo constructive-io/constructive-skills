@@ -158,9 +158,9 @@ Optional keys:
 ```
 
 Optional keys:
-- `sel_field` — SPRT column to select for entity match (default: `entity_id`)
+- `sel_field` — entity match field (default: `entity_id`)
 - `capabilities` (string[]) / `levels` (string[])
-- `entity_type` — string name resolved to membership_type via membership types module
+- `entity_type` — entity type prefix (e.g. `"org"`)
 
 **Semantics:** "The actor owns this row (owner_field = current_user_id) AND the actor is a member of the entity referenced by entity_field."
 
@@ -201,7 +201,7 @@ Required and lookup keys:
 - `entity_field` is required.
 - Select the membership scope with `membership_type` or `entity_type`.
 - Identify the related table with `obj_schema` + `obj_table`, or `obj_table_id`; identify its entity field with `obj_field`, or `obj_field_id`.
-- Optional membership filters are `capabilities` (string[]), `levels` (string[]), `is_admin`, and `is_owner`; `sel_field` and `sprt_join_field` default to `entity_id`.
+- Optional membership filters are `capabilities` (string[]), `levels` (string[]), `is_admin`, and `is_owner`. `sel_field` defaults to `entity_id`.
 
 ---
 
@@ -228,7 +228,7 @@ Required keys:
 Related-table keys:
 - Identify the related table with `obj_schema` + `obj_table`, or with `obj_table_id`.
 - Identify its entity field with `obj_field`, or with `obj_field_id`.
-- `sel_field` and `sprt_join_field` default to `entity_id`.
+- `sel_field` defaults to `entity_id`.
 
 Membership filters may use `membership_type` or `entity_type`, plus `capabilities` (string[]), `levels` (string[]), `is_admin`, and `is_owner`.
 
@@ -397,7 +397,7 @@ Optional keys:
 
 ## `AuthzMemberList`
 
-> **Not recommended.** This policy relies on a UUID array column rather than a proper foreign-key relationship. It does not scale well and bypasses normal relational integrity. Prefer `AuthzEntityMembership` or `AuthzPeerOwnership` with proper FK-based membership tables when possible.
+> **Not recommended.** This policy relies on a UUID array column rather than a proper foreign-key relationship. It does not scale well and bypasses normal relational integrity. Prefer `AuthzEntityMembership` or `AuthzPeerOwnership` when possible.
 
 **Intent:** Actor is present in a UUID array column on the same row.
 
@@ -518,7 +518,7 @@ Optional keys:
 
 ## `AuthzNotReadOnly`
 
-> **Restrictive policy.** `AuthzNotReadOnly` should be used as a restrictive counterpart to a permissive identity policy (e.g. `AuthzEntityMembership`). It blocks write operations for members whose `is_read_only` flag is true on the SPRT.
+> **Restrictive policy.** `AuthzNotReadOnly` should be used as a restrictive counterpart to a permissive identity policy (e.g. `AuthzEntityMembership`). It denies writes by read-only members.
 
 **Intent:** Restrict mutations for read-only members.
 
@@ -529,9 +529,7 @@ Optional keys:
 
 Required keys:
 - `entity_field` — column referencing the entity (e.g. `entity_id`, `org_id`)
-- The scope, as one of: `entity_type` (the entity type's prefix, e.g. `"org"`), `membership_type` (`2` = org, `3`+ = dynamic entity types; must be >= 2), or `sprt_schema` + `sprt_table`.
-
-**Semantics:** Checks `actor_id` + `is_read_only IS NOT TRUE` on the SPRT. Members with `is_read_only = true` on their membership are denied writes.
+- For the membership scope, use `entity_type` (the entity type's prefix, e.g. `"org"`) or `membership_type` (`2` = org, `3`+ = dynamic entity types).
 
 **Use when:**
 - You want entity members to read data but selectively restrict mutations based on the `is_read_only` membership flag.
@@ -567,7 +565,7 @@ Effective: org members can read; org members with is_read_only=true cannot inser
 - A table where humans may `SELECT` (via a separate permissive policy) but only the platform may write.
 
 **Avoid when:**
-- The write should be performed by a user or an agent — use SPRT-based policies (`AuthzEntityMembership`, `AuthzDirectOwner`, …) instead.
+- The write should be performed by a user or an agent — use a membership or ownership policy such as `AuthzEntityMembership` or `AuthzDirectOwner` instead.
 - You want to block only agents/API keys while still allowing humans — that is `AuthzHumanOnly` (below), not `AuthzSystemOnly`.
 
 **Pairing:** Apply as a restrictive write policy alongside a permissive read policy:
@@ -603,7 +601,7 @@ Effective: org members can read; only system sessions (triggers/jobs) can write
 - Credential and principal lifecycle mutations that a bot must never invoke on its owner's behalf — `createApiKey`/`revokeApiKey`, `createOrgPrincipal`/`deleteOrgPrincipal`, `createOrgApiKey`/`revokeOrgApiKey`.
 
 **Avoid when:**
-- Regular data access — SPRT-based policies already resolve `current_principal_id()` correctly, so principals get exactly their subset of capabilities without an extra guard.
+- Regular data access — principals remain limited to their own capabilities without an extra guard.
 
 **Tags:** `authz`, `principal`, `human-only`
 
