@@ -175,12 +175,61 @@ const response = await agent.generate({ prompt: 'Summarize this document...' });
 
 ## RAG Pattern
 
-Server-side (`graphile-llm` with `enableRag: true`) — one call, the client sends only text:
+### React Query Hooks (frontend apps — preferred)
+
+When `@constructive-io/graphql-codegen` runs with `reactQuery: true` (standard in Constructive app templates, wrapped in `<ConstructiveClientProvider client={db}>`), use the generated RAG and search hooks directly from `@sdk/app` (`useRagQueryQuery`, `fetchRagQueryQuery`, `ragQueryQueryKey`, `useEmbedTextQuery`, `use<Model>sQuery`, `useAgentThreadsQuery`, `useAgentMessagesQuery`):
+
+```tsx
+import { useMutation } from '@tanstack/react-query';
+import { fetchRagQueryQuery, useRagQueryQuery } from '@sdk/app';
+
+// Event-driven chat turn (e.g. floating chat popover submit):
+const ask = useMutation({
+  mutationFn: (prompt: string) =>
+    fetchRagQueryQuery({
+      variables: { prompt, contextLimit: 5 },
+      selection: {
+        fields: {
+          answer: true,
+          tokensUsed: true,
+          sources: {
+            select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true },
+          },
+        },
+      },
+    }),
+});
+
+// Declarative / cached RAG query hook:
+const { data, isFetching } = useRagQueryQuery({
+  variables: { prompt: submittedPrompt, contextLimit: 5 },
+  selection: {
+    fields: {
+      answer: true,
+      sources: {
+        select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true },
+      },
+    },
+  },
+  enabled: submittedPrompt.length > 0,
+});
+```
+
+Select `parentId` and `artifactId` on `sources` to link citations back to the source row or file artifact (with `file.artifact(kind)` when resolving extracted artifacts).
+
+### Server-side / ORM (`graphile-llm` with `enableRag: true`)
+
+One call, the client sends only text:
 
 ```typescript
 const result = await db.query.ragQuery(
   { prompt: query, contextLimit: 5 },
-  { select: { answer: true, sources: { select: { content: true, similarity: true } } } }
+  {
+    select: {
+      answer: true,
+      sources: { select: { content: true, similarity: true, tableName: true, parentId: true, artifactId: true } },
+    },
+  }
 ).execute();
 ```
 
