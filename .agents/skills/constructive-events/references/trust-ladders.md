@@ -1,6 +1,6 @@
 # Trust Ladders
 
-A **trust ladder** is a set of rungs that turn recorded evidence into access. Each rung names the evidence it wants (an event, or a computed metric) and what earning it is worth — a capability bit, limit capacity, or nothing at all.
+A **trust ladder** is a set of rungs that turn recorded evidence into access. Each rung names the evidence it wants (an event, or a computed metric) and what earning it is worth — a capability, limit capacity, or nothing at all.
 
 It is the same machinery as [achievements.md](./achievements.md) — levels, requirements, rewards — with one addition: a rung can reward a **capability** rather than a credit, which is what makes an earned level enforceable by RLS instead of merely displayable.
 
@@ -28,7 +28,7 @@ Ask for one by slug in the `events_module` entry of a database's module list:
 
 > **The events module is what carries levels.** The levels, requirements, grants, and reward tables all come from `events_module`. A database without an `events_module` entry has no ladder and no way to earn one.
 
-> **Levels are earned, never assigned in profiles.** A rung's capability (such as `level.reachable`) lands in the scope's capabilities catalog with `kind = 'level'` and shares the same bitmask as `kind = 'permission'` rows, but the two have disjoint writers: `kind = 'level'` bits are projected exclusively from valid `level_grants` and cannot be added to Access profiles, new-member capability defaults, or direct capability grants (rejected with `CAPABILITY_NOT_ASSIGNABLE`). Filter assignable UI pickers to `kind !== 'level'` and render `kind === 'level'` rows as read-only trust levels. See [`constructive-access-control` → profiles.md](../../constructive-access-control/references/profiles.md).
+> **Levels are earned, never assigned in profiles.** A rung's capability (such as `level.reachable`) appears in the scope’s catalog with `kind = 'level'`. Only earning the level grants it. Adding it to a profile, new-member default, or direct grant is rejected with `CAPABILITY_NOT_ASSIGNABLE`. Show earned levels as read-only, and filter assignable pickers to `kind = 'permission'`. See [`constructive-access-control` → profiles.md](../../constructive-access-control/references/profiles.md).
 
 ## Shipped Ladders
 
@@ -97,7 +97,7 @@ Each rung of an inline ladder takes:
 | `event` | either | Event type counted towards the rung. Mutually exclusive with `metric` |
 | `metric` | either | Computed signal compared against `required_count`, e.g. `account_age_days` |
 | `required_count` | no | Threshold; defaults to 1 |
-| `capability` | no | Level capability the rung projects into. **Omitted → a badge that spends no bit** |
+| `capability` | no | Level capability earned on this rung. **Omit for a badge that grants no capability.** |
 | `group` | no | Rungs sharing a group are *alternatives*: any one satisfies the level, and they pay their reward once |
 | `limit` | no | Default-limit name this rung deposits credits into |
 | `limit_amount` | no | Credits deposited into `limit`; defaults to 0 |
@@ -129,7 +129,7 @@ Prefer this over inlining a large ladder into every provisioning call: the slug 
 - **Owners and admins hold every level.** Their membership is given the complete capability set, levels included, so they satisfy every rung the moment they are made an owner — including rungs nobody has earned. A ladder cannot gate an owner inside their own entity. See [`constructive-access-control` → admin-owner-member.md](../../constructive-access-control/references/admin-owner-member.md#owner-and-admin-hold-every-capability).
 - **Blueprint `achievements[]` cannot award capabilities.** Its `rewards[]` accepts `limit_credit` and `meter_credit` only. Capability rewards come from the ladder path; an achievement is the credit-granting half of the same machinery.
 - **A level is earned, never granted.** Never offer a `kind = 'level'` capability in a grant or profile picker — filter capability lists by `kind`, or an operator can hand out trust that was supposed to cost something.
-- **Badges are not trust.** A rung with no `capability` grants nothing by design. Give `profile_complete` a bit and you have made "uploaded an avatar" an access decision.
+- **Badges are not trust.** A rung with no `capability` grants nothing by design. Give `profile_complete` a capability and you have made "uploaded an avatar" an access decision.
 
 ## See Also
 

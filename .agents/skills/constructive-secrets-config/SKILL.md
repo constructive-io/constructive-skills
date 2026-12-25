@@ -31,65 +31,21 @@ metadata:
 
 | # | Area | One-line fact | Canonical SoT (full detail) |
 |---|------|---------------|------------------------------|
-| **1** | **Site-domain provisioning** | Email links resolve their site from `services_public.domains`; the per-DB provisioner makes API hosts but **no site-domain row** → `"Missing site configuration for email"`. The toolkit now backfills it hands-free. | `scripts/templates/provision/provision.ts` (the live backfill, §1 below) + `troubleshooting.md` → *"Post-Provision: Missing site configuration for email"* (by-hand fallback) |
+| **1** | **Site-domain provisioning** | Email links require a site domain, not just an API hostname. Email-capable toolkit provisioning configures the site domain automatically. | §1 below |
 | **2** | **Email-services topology** | Four services must all listen: **Mailpit 8025**, **Admin GraphQL 3002**, **send-email-link 8082**, **job-service** (no HTTP port). `SEND_EMAIL_LINK_DRY_RUN` must be `false`. | `SKILL.md` Optional-Extensions *"Email services"* row + `troubleshooting.md` → the four *Post-Provision (Email Services)* sections. Upstream runbook: **`constructive-io/constructive`** (Docker-Compose method). |
 | **3** | **Secrets / KMS / API keys** | Four durable stores, chosen by *secret vs config* × *internal (no namespace) vs infra (projected into Kubernetes)* — see §3.0 + `references/secret-stores.md`. Secret **values never come back out of the SDK/ORM**: encrypted at rest, decryptable only through the trusted runtime secret-resolution path. **`createApiKey` is step-up-gated server-side** and accepts only `accessLevel ∈ {read_only, full_access}` — other values raise `INVALID_ACCESS_LEVEL`. Reveal is one-time, step-up first. | `constructive-principals` (API-key lifecycle) + `constructive-auth` (step-up verification) |
 | **4** | **Env vars / hub `.env` keys** | App `.env` points blocks at the per-DB endpoints (blocks read the **`_GRAPHQL_`** names). Query hostnames by `DATABASE_ID` (§4.3) — never string-build them. The shared hub server needs `API_IS_PUBLIC` / `API_ANON_ROLE` / `API_ROLE_NAME`. | `SKILL.md` S0/S3 (hub + app env) + `gotchas.md` BLOCKS-001 (the `_GRAPHQL_` name trap) + §4.3 below |
-| **5** | **Realms** | Optional nullable `realm` field: one `name` holds many values (per region/tenant-app/user/channel), and an instance (`resource`/`functionDeployment`) selects a lane. `null` = the default lane; reads fall back exact→null. Never synthesize a realm (`realm ?? 'default'`). | `references/realms.md` (SDK/ORM view) + constructive-db `docs/architecture/realms.md` (internals) |
+| **5** | **Realms** | Optional nullable `realm` field: one `name` holds many values (per region/tenant-app/user/channel), and an instance (`resource`/`functionDeployment`) selects a lane. `null` = the default lane; reads fall back exact→null. Never synthesize a realm (`realm ?? 'default'`). | `references/realms.md` (SDK/ORM view) |
 
-> **Known-defect status** for these areas is tracked internally; harness deployments layer a private
-> known-gaps overlay on top of this skill with the current list. If a documented flow fails after the
-> steps here are green, check that overlay (or ask the platform team) before assuming your wiring is wrong.
+If a documented flow still fails after you check its prerequisites, contact the platform team.
 
 ---
 
 ## 1. Site-domain provisioning (the `"Missing site configuration for email"` fix)
 
-**The fact.** `send-email-link` resolves the outgoing link's *site* from
-`services_public.domains JOIN services_public.sites`. The per-DB provisioner creates the **API** domains
-(the `api-<sub>.localhost` data host) but **does not** create a `services_public` **site-domain** row.
-With no row, every email send aborts with **`"Missing site configuration for email"`** — making the
-email flows (magic-link / verify / reset / invite) un-exercisable.
+Email verification, reset, magic-link, and invitation links require a configured site domain. An API hostname alone is not enough.
 
-**The fix is now baked in (hands-free).** `scripts/templates/provision/provision.ts` backfills the app's
-own site-domain (`subdomain = <db-name>`, `domain = 'localhost'`), idempotently, **gated on
-`SITE_DOMAIN_NEEDED`** (set by `scripts/scaffold-provision.mjs` `needsSiteDomain()` — true for any
-non-minimal auth preset or any brief listing an email-sending flow). It then verifies the join returns a
-row and warns loudly if it can't. So for any email-capable app the row provisions automatically — you should
-**not** normally need the manual INSERT.
-
-> **Gotcha baked into the template (don't regress it):** the `$1` param **must** carry explicit `::text`
-> casts on **both** occurrences (the `SELECT`-list `subdomain` value *and* the `WHERE db.name` comparison).
-> The `pg` driver sends the param untyped; Postgres deduces `$1`'s type independently at each position and
-> aborts with *"inconsistent types deduced for parameter $1"* if they disagree. This is the `mail2`
-> FLOW-QA fix — see the comment at `scripts/templates/provision/provision.ts` (≈L148–158).
-
-**By-hand fallback** (only if the backfill warns/fails, or for a DB provisioned outside the toolkit) — the
-canonical SQL lives in **`troubleshooting.md` → "Post-Provision: Missing site configuration for email"**:
-
-```sql
--- Replace <your-db-name> with your database name. Idempotent (ON CONFLICT DO NOTHING).
-INSERT INTO services_public.domains (database_id, site_id, subdomain, domain)
-SELECT db.id, s.id, '<your-db-name>'::text, 'localhost'
-FROM metaschema_public.database db
-JOIN services_public.sites s ON s.database_id = db.id
-WHERE db.name = '<your-db-name>'::text
-ON CONFLICT (subdomain, domain) DO NOTHING;
-```
-
-Verify it landed (the join the email service relies on must return a row):
-
-```sql
-SELECT d.subdomain, d.domain
-FROM services_public.domains d
-JOIN services_public.sites s ON d.site_id = s.id
-JOIN metaschema_public.database db ON d.database_id = db.id
-WHERE db.name = '<your-db-name>';  -- should return a row
-```
-
-> If the verify returns **zero rows even after the INSERT**, the app DB has **no `services_public.sites`
-> row** (the provisioner didn't create one) — email sends will still fail. That's a provisioning problem,
-> not a missing-domain problem; confirm the DB was provisioned with a site.
+The toolkit configures the site domain for email-capable apps during provisioning. If email returns `"Missing site configuration for email"`, check the configured domains for the database with the SDK as shown in §4.3. If no site domain was configured, repair provisioning or ask the platform team to configure it; do not write directly to platform tables.
 
 ---
 
@@ -136,10 +92,7 @@ do not copy it here. The `SKILL.md` "Email services" row already names it as the
 
 ### 2.4 Email defects that aren't yours
 
-The site-domain prerequisite (§1) is deterministic; the email **send** path can additionally be affected
-by platform-side issues outside the app's control. If email "doesn't work" after §1+§2 are green, check
-the private known-gaps overlay (internal harness deployments) or ask the platform team before treating it
-as an app/build-flow bug.
+If email delivery still fails after checking the site domain and local services, ask the platform team to investigate before changing app wiring.
 
 ---
 
@@ -273,7 +226,7 @@ const apis = await db.api.findMany({
 }).execute();
 
 // Verify a hostname resolves by sending a lightweight { __typename } POST
-// with the Host header (route resolution is internal in *_private, not a public GraphQL query).
+// with the Host header. There is no public route-resolution GraphQL query.
 ```
 
 Then write the returned hostnames into the §4.2 `.env` keys.
@@ -295,16 +248,12 @@ default realm string; omit it for the ordinary single-value case, and never
 synthesize one (`realm ?? 'default'`). Two consumption modes: **projection**
 (set `realm` on a `resource`/`functionDeployment`, values baked in at deploy) and
 **runtime query** (leave it `null`, fetch the realm of each entity on demand — the
-push worker). Full SDK/ORM detail in `references/realms.md`; the DB-level mechanics
-(uniqueness with `NULLS NOT DISTINCT`, getter fallback, requirements gate,
-`register_push_channel`, cloud-function runtime lookup) live in constructive-db
-`docs/architecture/realms.md`.
+push worker). See [Realms](./references/realms.md) for SDK and ORM examples.
 
 ---
 
 ## See also (canonical SoTs — full detail lives in these, not here)
 
-- **`scripts/templates/provision/provision.ts`** — the live site-domain backfill (§1) + the `$1::text` cast.
 - **`troubleshooting.md`** — Post-Provision (Email Services): Mailpit / Admin-3002 / send-email-link /
   "Missing site configuration for email" / job-service (§1 fallback + §2).
 - **`SKILL.md`** — S0/S3 env (§4) + the Optional-Extensions "Email services" row (§2).
@@ -314,8 +263,6 @@ push worker). Full SDK/ORM detail in `references/realms.md`; the DB-level mechan
   RLS-POLICY-001 (tenant-endpoint FK prereq).
 - **Upstream (different repo):** `constructive-io/constructive` — the local-email-services Docker-Compose
   runbook (§2.3). Not re-hosted here.
-- **`references/realms.md`** — the SDK/ORM view of realms (§5); DB-level internals in constructive-db
-  `docs/architecture/realms.md`.
+- **`references/realms.md`** — the SDK/ORM view of realms (§5).
 - **`references/secret-stores.md`** — the four durable stores (§3.0): internal vs infra, secret vs config,
-  scopes, and why a secret value never leaves the platform through the SDK. DB-level internals in
-  constructive-db `.agents/skills/constructive-db-secrets/`.
+  scopes, and why a secret value never leaves the platform through the SDK.

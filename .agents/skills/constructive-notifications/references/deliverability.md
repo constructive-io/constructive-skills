@@ -2,7 +2,6 @@
 
 How to handle bounces, complaints, and address suppression in the Constructive notification system.
 
-For SQL-level internals (generator source, table DDL, indexes, monitoring queries), see the `constructive-db-notifications` skill in constructive-db.
 
 ## Delivery Status Lifecycle
 
@@ -60,9 +59,9 @@ The `notification_suppressions` table provides address-level blocking. The deliv
 
 ### Lifecycle
 
-- **Add:** Webhook handler inserts on hard bounce or complaint. The unique constraint on `(address, channel_type)` makes repeated inserts idempotent.
+- **Add:** Suppress the address on a hard bounce or complaint. Repeated reports for the same address and channel do not need separate entries.
 - **Remove:** When a user re-verifies their email or an admin decides to retry, delete the suppression entry.
-- The suppression table is in the **private schema** — it's not exposed via GraphQL. Management is done through the delivery worker and admin tooling.
+- Suppression management is not exposed through GraphQL. Use the delivery worker or supported admin tooling.
 
 ## Channel Auto-Deactivation
 

@@ -4,23 +4,16 @@ Guards are a distinct category from Authz* policies:
 
 | Concept | Authz* | Guard* |
 |---------|--------|--------|
-| Mechanism | RLS policies (row filtering) | BEFORE triggers (raising exceptions) |
 | Question | "Can this **user** access this **row**?" | "Does this **session** meet the **requirements**?" |
 | Failure mode | Silent filtering (no rows returned) | Explicit error (`STEP_UP_REQUIRED`) |
-| Composition | Multiple policies are OR'd (permissive) | Guards run sequentially, any can block |
+| Composition | Access depends on the configured policies | Every applicable guard must pass |
 
-Execution order: **RLS (Authz) → Guard* → DML → LimitTrackUsage → EventTracker → JobTrigger**
 
 ## GuardStepUp
 
-### How It Works
+### What It Requires
 
-1. A BEFORE trigger is attached to the table for each specified event
-2. On trigger fire, it reads `app_settings_auth.step_up_window` (default 30 minutes)
-3. Looks up the current session via `jwt.claims.session_id`
-4. Checks `sessions.last_password_verified` and/or `sessions.last_mfa_verified`
-5. If neither timestamp is within the window → raises `STEP_UP_REQUIRED_PASSWORD_OR_MFA`
-6. API keys with `mfa_level = 'verified'` bypass the check entirely
+`GuardStepUp` rejects configured mutations unless the session has the required recent verification. The default verification window is 30 minutes. A session that needs step-up receives the error for the configured verification method. API keys with `mfa_level = 'verified'` satisfy the check.
 
 ### Blueprint Examples
 
@@ -56,7 +49,7 @@ Default behavior: requires `password_or_mfa` for UPDATE and DELETE.
 }}
 ```
 
-Generates `WHEN (NEW.bitlen IS DISTINCT FROM OLD.bitlen OR NEW.capabilities IS DISTINCT FROM OLD.capabilities)`.
+Step-up is required only when an update changes one of the watched fields.
 
 #### Simple condition — single field match
 
@@ -68,7 +61,7 @@ Generates `WHEN (NEW.bitlen IS DISTINCT FROM OLD.bitlen OR NEW.capabilities IS D
 }}
 ```
 
-Fires only when `NEW.role = 'admin'`.
+Requires verification only when the proposed role is `admin`.
 
 #### Compound AND — multiple conditions must all match
 
@@ -82,7 +75,7 @@ Fires only when `NEW.role = 'admin'`.
 }}
 ```
 
-Fires only when BOTH `NEW.role = 'admin'` AND `NEW.status = 'active'`.
+Requires verification only when the proposed role is `admin` and status is `active`.
 
 #### NOT condition — fire when condition does NOT match
 
@@ -93,7 +86,7 @@ Fires only when BOTH `NEW.role = 'admin'` AND `NEW.status = 'active'`.
 }}
 ```
 
-Fires when `NEW.role` is anything OTHER than `'viewer'`.
+Requires verification when the proposed role is not `viewer`.
 
 #### min_age — only guard rows older than an interval
 
@@ -105,7 +98,7 @@ Fires when `NEW.role` is anything OTHER than `'viewer'`.
 }}
 ```
 
-Generates `WHEN (OLD.created_at < now() - interval '24 hours')` — freshly created rows can be mutated without step-up; anything older requires it. Rules:
+This requires step-up to delete rows older than 24 hours. Rules:
 
 - `UPDATE`/`DELETE` events only (new rows have no age)
 - Requires a `created_at` column on the table (e.g. via `DataTimestamps`)
@@ -113,7 +106,7 @@ Generates `WHEN (OLD.created_at < now() - interval '24 hours')` — freshly crea
 
 ### Declarative `step_up` field
 
-For guards without conditions/watch_fields, prefer the `stepUp` field on the table row (see the `Declarative step_up field` section in SKILL.md). It accepts a verb → spec map where each spec is `true`, a type string, or `{ type?, min_age? }`, and the platform reconciles it into guard triggers automatically — including removing them when the field is cleared:
+For guards without conditions/watch_fields, prefer the `stepUp` field on the table row (see the `Declarative step_up field` section in SKILL.md). It accepts a verb → spec map where each spec is `true`, a type string, or `{ type?, min_age? }`, and clearing the field removes the requirement:
 
 ```typescript
 await db.table.update({
@@ -135,8 +128,8 @@ type Condition =
 ```
 
 **Operators:** `=`, `!=`, `>`, `<`, `>=`, `<=`
-**Row reference:** `NEW` (default) or `OLD` — which trigger variable to read
-**Validation:** The generator validates field names against the table's actual columns at provisioning time (raises exception for non-existent fields or SQL injection attempts)
+**Row reference:** `NEW` (default) or `OLD` — the proposed row or the prior row, respectively
+**Validation:** Referenced fields must exist on the table.
 
 ### Error Codes
 
@@ -223,15 +216,12 @@ await db.bucket.update({ where: { id: bucketId }, data: { locked: false } }).exe
 await db.bucket.delete({ where: { id: bucketId } }).execute();
 ```
 
-### Why the unlock cannot lock itself out
+### Lock protection and verification
 
-The obvious implementation guards `locked` and bricks the row: the unlock is itself an UPDATE, so it gets caught by the guard it is trying to escape. The generated conditions therefore differ per verb and mode:
-
-- `DELETE` → guards `OLD.locked`.
-- `UPDATE` + `block` → guards `OLD.locked AND NEW.locked`, which refuses edits but deliberately lets the unlock through.
-- `UPDATE` + `step_up` → guards `OLD.locked OR NEW.locked`, catching the unlock as well, since re-authentication covers it.
-
-`guard_unlock` adds a standalone `NEW.locked IS DISTINCT FROM OLD.locked` guard only when the above does not already cover the transition — under `step_up` with UPDATE guarded, it is skipped as redundant. The unlock guard is always `step_up`: blocking the lock column outright would make the lock permanent.
+- Delete protection applies to locked rows.
+- With `UPDATE` protection in `block` mode, edits to protected fields are blocked while the row remains locked. You can still unlock it.
+- With `UPDATE` protection in `step_up` mode, verification applies to protected edits and unlocking.
+- When `guard_unlock` is enabled, changing the lock state requires step-up rather than being permanently blocked.
 
 ### Known gaps
 

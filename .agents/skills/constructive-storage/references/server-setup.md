@@ -80,7 +80,7 @@ const preset: GraphileConfig.Preset = {
       allowedOrigins: ['https://app.example.com'],
       autoProvision: true,    // wrap create* mutations on @storageBuckets tables
       versioning: false,       // S3 bucket versioning
-      bucketNamePrefix: 'myapp', // "myapp-public", "myapp-private"
+      bucketNamePrefix: 'myapp',
     }),
   ],
 };
@@ -125,20 +125,9 @@ const preset: GraphileConfig.Preset = {
 
 ---
 
-## Smart Tags
+## Storage APIs
 
-The plugins use smart tags to discover storage tables:
-
-| Tag | Applied to | Purpose |
-|-----|-----------|---------|
-| `@storageBuckets` | Buckets table | Bucket provisioner wraps create/update mutations |
-| `@storageFiles` | Files table | `downloadUrl` computed field is added |
-
-These tags are set automatically by the storage module generator in constructive-db via SQL comments:
-```sql
-COMMENT ON TABLE buckets IS E'@storageBuckets\nStorage buckets table';
-COMMENT ON TABLE files IS E'@storageFiles\nStorage files table';
-```
+Storage provisioning enables bucket management through GraphQL mutations and adds `downloadUrl` on files when the corresponding plugins are enabled.
 
 ---
 

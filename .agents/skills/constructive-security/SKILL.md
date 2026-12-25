@@ -61,7 +61,7 @@ The registry (`node-type-registry`) exports 27 Authz nodes, so this skill docume
 | 16 | `AuthzAllowAll` | Unconditional allow | `{}` |
 | 17 | `AuthzDenyAll` | Generates `FALSE`; use a restrictive policy for a hard deny alongside other policies | `{}` |
 | 18 | `AuthzFilePath` | Path-scoped file sharing (ltree) | Required: path-shares table ref, files table ref, `capability_field` |
-| 19 | `AuthzNotReadOnly` | Restricts mutations for read-only members | `entity_field`, and the scope: `entity_type`, `membership_type`, or `sprt_schema` with `sprt_table` |
+| 19 | `AuthzNotReadOnly` | Restricts mutations for read-only members | `entity_field` and a membership scope, such as `entity_type` or `membership_type` |
 | 20 | `AuthzComposite` | Boolean tree (AND/OR/NOT) of other policies | `AND`/`OR`/`NOT` keywords |
 | 21 | `AuthzSystemOnly` | Restrict writes to system sessions (triggers/jobs) — `role_type='system'` | `{}` |
 | 22 | `AuthzValueAllowed` | Check local column against allowed values | `column`, `allowed`, `operator` |
@@ -75,7 +75,7 @@ The registry (`node-type-registry`) exports 27 Authz nodes, so this skill docume
 
 See [authz-types.md](./references/authz-types.md) for full config shapes, semantics, and examples.
 
-For each node in plain words (who one policy lets in, its parameters, when to use it, when to avoid it, and its risks), see [authz-node-reference.md](./references/authz-node-reference.md). It is generated from `node-type-registry`.
+For each node in plain words (who one policy lets in, authoring parameters, when to use it, when to avoid it, and its risks), see [authz-node-reference.md](./references/authz-node-reference.md).
 
 ## `AuthzAppMembership` vs `AuthzEntityMembership`
 
@@ -357,7 +357,7 @@ See [guard-nodes.md](./references/guard-nodes.md) for all options, the SDK lock/
 | File | Content |
 |------|---------|
 | [authz-types.md](./references/authz-types.md) | Config shapes, semantics, and examples for each Authz node except `AuthzDatabaseClaim` |
-| [authz-node-reference.md](./references/authz-node-reference.md) | Every registry Authz node in plain words — who it lets in, parameters, use/avoid/risks (generated from `node-type-registry`) |
+| [authz-node-reference.md](./references/authz-node-reference.md) | Every registry Authz node in plain words — who it lets in, authoring parameters, use/avoid/risks |
 | [capability-defaults.md](./references/capability-defaults.md) | Module capability defaults — ORM tables, helper queries, grant/revoke examples |
 | [profiles.md](./references/profiles.md) | Profiles (RBAC) — capability bundles, profile tables, membership integration |
 | [storage-policies.md](./references/storage-policies.md) | Per-bucket RLS policy combinations |

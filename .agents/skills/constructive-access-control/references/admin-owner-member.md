@@ -104,7 +104,7 @@ const orgMembership = await db.orgMembership.findOne({
 
 ## Promoting to Admin
 
-Admin promotion uses the **admin grants table** — an append-only audit log. Inserting a record with `isGrant: true` triggers an automatic update to the membership's `isAdmin` field. Direct column updates to `isAdmin` are blocked by column grants.
+Grant admin access by creating an admin grant with `isGrant: true`. The grant is recorded in the append-only audit log and the membership becomes an admin. You cannot set `isAdmin` directly.
 
 Promoting a member to admin therefore does more than mark a flag — it replaces their capability set with the complete one, as described above. Only existing admins (at entity scope) or owners can create admin grants:
 
@@ -157,7 +157,7 @@ await db.orgAdminGrant.create({
 }).execute();
 ```
 
-The trigger automatically sets `isAdmin = false` on the membership (unless the user is also an owner).
+Revoking the grant removes admin access unless the member is also an owner.
 
 ### Audit Trail
 

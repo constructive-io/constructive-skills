@@ -48,7 +48,7 @@ User calls submitInviteCode(code)
 
 | Invite Type | Verification Behavior |
 |---|---|
-| Email invite | **Auto-verifies** the user's email on successful claim. Having the invite code proves they received the email. The SPRT cascade fires immediately. |
+| Email invite | **Auto-verifies** the user's email on successful claim. Having the invite code proves they received the email. |
 | Blank invite | **Requires** a verified email before claiming. Returns `EMAIL_NOT_VERIFIED` if no verified email exists. |
 | Multiple invite | Same as blank — requires verified email. |
 

@@ -46,19 +46,9 @@ Control which sub-features are generated (zero dead code when off):
 | `has_digest_metadata` | `false` | Group collapsing, digest buckets, deliver_after scheduling |
 | `has_subscriptions` | `false` | *(reserved for future topic subscription table)* |
 
-## Table Graph
+## GraphQL Models
 
-```
-notifications_module (config)
-├── notifications              (public, RLS: AuthzComposite)
-│   └── notification_read_state (public, RLS: AuthzDirectOwner)
-├── notification_preferences    (public, RLS: AuthzDirectOwner) [has_preferences]
-├── notification_channels       (public, RLS: AuthzDirectOwner) [has_channels]
-├── notification_delivery_log   (private, no RLS)               [has_channels]
-└── notification_suppressions   (private, no RLS)               [has_channels]
-```
-
-**Public tables** are exposed via GraphQL with RLS. **Private tables** (delivery log and suppressions) are internal; delivery workers and webhook handlers must use their supported backend service surface rather than application GraphQL or direct table access.
+The module exposes notifications and read state through GraphQL, along with preferences and channels when enabled. Access policies apply to these models. Use the supported backend service tooling for delivery logs and suppressions.
 
 ## Delivery Status Lifecycle
 
@@ -82,7 +72,6 @@ Key distinction: **bounced** (mailbox doesn't exist) and **complained** (recipie
 
 ## Cross-References
 
-- **SQL-level generator internals:** `constructive-db-notifications` skill in constructive-db
 - **Realtime subscriptions (separate system):** [`constructive-realtime`](../constructive-realtime/SKILL.md)
 - **Background job triggers:** [`constructive-jobs`](../constructive-jobs/SKILL.md)
 - **Billing/limits for rate caps:** [`constructive-billing`](../constructive-billing/SKILL.md)

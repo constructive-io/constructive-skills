@@ -6,12 +6,11 @@ The hierarchy system provides organizational chart (org chart) capabilities — 
 
 | Concept | Description |
 |---------|-------------|
-| **Hierarchy Module** | Per-entity-type module that provisions the chart edges, grants, and traversal functions |
+| **Hierarchy Module** | Per-entity-type module that enables organizational charts, audit history, and hierarchy-based access |
 | **Chart Edges** | Direct parent→child relationships in the org chart (one level) |
 | **Chart Edge Grants** | Append-only audit log of hierarchy changes (who added/removed whom, and when) |
-| **Closure Table** | Pre-computed transitive relationships — if A manages B and B manages C, the closure table stores A→C (enables $O(1)$ lookups for "all subordinates of X") |
+| **Indirect reports** | If A manages B and B manages C, C is an indirect report of A. Hierarchy policies can include these relationships. |
 | **Direction** | Access direction: `down` = managers see subordinate data; `up` = subordinates see manager data |
-| **Rebuild** | After hierarchy changes, the closure table is rebuilt to reflect the new transitive paths |
 
 ## When to Use
 
@@ -247,18 +246,14 @@ The hierarchy integrates with membership lifecycle:
 
 - **Adding to hierarchy** — a user must be an active member of the entity before they can be placed in its hierarchy
 - **Removing from hierarchy** — removing a user's hierarchy edge immediately revokes any hierarchy-derived visibility
-- **Deactivating membership** — removing a member from the org also removes their hierarchy-derived access (the closure table reflects active relationships only)
+- **Deactivating membership** — removing a member from the org also removes their hierarchy-derived access
 
-## Hierarchy Module Resources
+## Hierarchy Queries
 
-When provisioned, the hierarchy module creates these resources per entity type:
+Use the hierarchy API to check reporting relationships within an entity:
 
 | Resource | Purpose |
 |----------|---------|
-| Chart Edges Table | Stores direct parent→child relationships |
-| Chart Edge Grants Table | Append-only audit log of hierarchy changes |
-| Closure Table | Pre-computed transitive ancestor/descendant paths |
-| `rebuildHierarchy()` | Rebuilds the closure table after edge changes |
 | `getSubordinates(entityId, userId)` | Returns all subordinate user IDs |
 | `getManagers(entityId, userId)` | Returns all manager user IDs (up the chain) |
 | `isManagerOf(entityId, managerId, subordinateId)` | Boolean check for a specific relationship |

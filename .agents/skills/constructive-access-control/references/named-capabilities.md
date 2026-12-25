@@ -13,7 +13,7 @@ Every capability row carries a `kind`:
 | `permission` *(default)* | A named access right — "can do X" | Defaults, profiles, direct grants, admin/owner role |
 | `level` | A trust-ladder rung — "has reached X" | Earned through recorded events (see [`constructive-events` → trust-ladders.md](../../constructive-events/references/trust-ladders.md)) |
 
-Both kinds live in the same table and the same underlying bit space, so a policy can require a permission, a level, or both, and one check answers all of it. The distinction matters when you build UI: a levels picker must filter to `kind = 'level'` and a capabilities picker to `kind = 'permission'`, or a level becomes grantable as though it were a capability — which would let an operator hand out trust that is supposed to be earned.
+A policy can require a permission, a level, or both. In your UI, filter levels to `kind = 'level'` and assignable permissions to `kind = 'permission'` so operators cannot grant trust that must be earned.
 
 ## How Capabilities Work
 
@@ -62,7 +62,7 @@ const orgMask = await db.query.orgCapabilitiesGetMaskByNames({
 
 `names` is an array, and unknown names are ignored rather than rejected — a typo silently narrows the result, so validate names against the catalog before relying on the value.
 
-> **Gotcha:** an empty `names` array currently resolves to null rather than to an empty capability value, and a caller that stores the result hits `capabilities bitstring DNE`. Send the field only when at least one name is selected.
+> **Gotcha:** an empty `names` array currently resolves to null rather than to an empty capability value, and saving that result fails. Send the field only when at least one name is selected.
 
 ### Resolve a Value Back to Names
 
@@ -71,12 +71,12 @@ const orgMask = await db.query.orgCapabilitiesGetMaskByNames({
 const held = await db.query.appCapabilitiesGetByMask({
   mask: capabilityValue
 }).execute();
-// held → capability rows (id, name, description, kind, …), one per bit set
+// held → capability rows (id, name, description, kind, …)
 ```
 
 It returns full rows, not names, so a picker can group or filter the result by `kind` without a second lookup.
 
-Use this whenever you display a stored capability requirement. A saved policy persists the compiled value, not the names it was authored with, so a UI that does not resolve it back will show an empty selection — and re-saving that empty selection would silently drop the requirement.
+Use this whenever you display a stored capability requirement. Resolve the saved value before displaying or editing its selection so a save does not accidentally drop the requirement.
 
 ## Module-Registered Capabilities
 

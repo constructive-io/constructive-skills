@@ -19,10 +19,10 @@ Member assigned "Editor" profile
 
 ### Permissions vs. Trust Levels (`kind = 'permission'` vs. `kind = 'level'`)
 
-The capabilities catalog holds two distinct kinds of entries that share the same bitmask:
+The capabilities catalog holds two distinct kinds of entries:
 
 - **`kind = 'permission'`** — ordinary admin-assigned authority (e.g. `read_files`, `write_files`, `manage_billing`). These belong in profiles, new-member capability defaults, and direct grants.
-- **`kind = 'level'`** — evidence-earned trust-ladder state (e.g. `level.reachable`, earned by verifying email, phone, or captcha). These are derived automatically from `level_grants` and **cannot** be assigned in profiles, defaults, or direct grants (the database rejects them with `CAPABILITY_NOT_ASSIGNABLE`).
+- **`kind = 'level'`** — evidence-earned trust-ladder state (e.g. `level.reachable`, earned by verifying email, phone, or captcha). These **cannot** be assigned in profiles, defaults, or direct grants (the platform rejects them with `CAPABILITY_NOT_ASSIGNABLE`).
 
 When building Access profile or permission picker UIs, filter assignable checkboxes to `kind !== 'level'` and display `kind === 'level'` entries as read-only trust levels. See [`constructive-events` → trust-ladders.md](../../constructive-events/references/trust-ladders.md) for how trust levels are earned and revoked.
 

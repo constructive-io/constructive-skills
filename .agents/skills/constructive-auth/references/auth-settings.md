@@ -1,14 +1,14 @@
 # Auth Settings Reference
 
-Comprehensive reference for authentication and session configuration in the Constructive platform. All settings live on the `app_settings_auth` singleton table, provisioned by `sessions_module`.
+Authentication and session settings available through provisioning.
 
-**SDK gap:** `app_settings_auth` lives in the private auth schema and is **not** a generated ORM model in any target (`constructive-sdk`, `@constructive-db/sdk/auth`, `/api`) — there is no `db.appSettingsAuth`. Its values are set at provisioning by `sessions_module`/the auth blueprint preset and are read by the auth operations (`signIn`, `completeMfaChallenge`, `requestCrossOriginToken`, …). The tables below document what each field controls so you can reason about behavior; do not write ORM or SQL against them. What *is* ORM-exposed on the auth target: `auth.userSettingsSecurity` (per-user MFA state) and the auth mutations listed in `auth-flow.md`.
+**SDK gap:** Set these options at provisioning through the auth preset or `sessions_module`; there is no `db.appSettingsAuth` ORM model. Use the auth operations in [auth-flow.md](./auth-flow.md) and `auth.userSettingsSecurity` for per-user MFA settings.
 
 ---
 
 ## MFA / 2FA Framework
 
-Seven toggles on `app_settings_auth` control multi-factor authentication:
+These settings control multi-factor authentication:
 
 | Field | Type | Default | Purpose |
 |-------|------|---------|---------|
@@ -93,34 +93,12 @@ When enabled, the `request_cross_origin_token` / `sign_in_cross_origin` flow all
 
 Billing-aware rate limit meters, distinct from the basic `rate_limits_module`. `rate_limit_meters_module` is a separate module included in the `full` preset; `sessions_module` does not provision it.
 
-Creates three tables:
-- `rate_limit_state` (private) — sliding window tracking per entity/actor/meter/window with three enforcement scopes
-- `rate_limit_overrides` — per-entity/actor override limits
-- `rate_window_limits` — plan-tier rate limits (FK to plans table)
+It supports plan-based sliding-window limits and per-entity or per-actor overrides.
 
-Provides a `check_rate_limit` function that enforces sliding-window rate limits with billing-aware plan lookup.
-
-**Gate:** `rate_limit_meters_module` — included in `full` preset.
-
-
-Rate limit meters are provisioned as part of `databaseProvisionModule`. **SDK gap:** `rate_window_limits`, `rate_limit_overrides` and `rate_limit_state` have no generated ORM model (only the module's `rateWindowLimitsTableId`/`rateWindowLimitsTableName` wiring appears on `rateLimitMetersModule`); per-plan window limits cannot be configured through the SDK today.
-
+**SDK gap:** The ORM exposes module metadata through `rateLimitMetersModule`, but does not support configuring per-plan window limits.
 
 ---
 
 ## user_credentials_module
 
-Bcrypt credential store (`user_secrets` table). Present in every auth preset but not separately documented.
-
-Creates the `user_secrets` table with columns:
-- `id` (uuid, primary key)
-- `owner_id` (uuid, FK to users)
-- `name` (text) — key name identifying the credential (e.g. `password_hash`)
-- `value` (bytea) — bcrypt-hashed credential value
-- `is_encrypted` (boolean)
-
-A trigger automatically hashes plaintext values with bcrypt on insert/update.
-
-**Gate:** `user_credentials_module` — resolve its presence from the current backend preset/module registry. It is part of the supported authentication-bearing presets (`auth:hardened`, `b2b:storage`, and `full`).
-
-This module is used internally by `sign_up`, `sign_in`, `set_password`, `reset_password`, and `verify_password` functions. Application code typically does not interact with `user_secrets` directly.
+This capability supports password sign-in, password changes, and password resets. It is included in `auth:hardened`, `b2b:storage`, and `full`. Use the public auth operations rather than accessing credential storage.

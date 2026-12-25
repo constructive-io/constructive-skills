@@ -109,5 +109,3 @@ See the [`constructive-security`](../../constructive-security/SKILL.md) skill fo
 - **Custom entities & provisioning:** [`constructive-entities`](../../constructive-entities/SKILL.md)
 - **Blueprint definition format:** [blueprint-definition-format.md](../../constructive-blueprints/references/blueprint-definition-format.md)
 - **Upload flow (GraphQL mutations, client library):** [`constructive-storage`](../../constructive-storage/SKILL.md)
-- **Multi-scope bucket resolution:** `multi-scope-bucket-resolution` skill in `constructive-db`
-- **SQL-level security details:** `constructive-db-security-sql` skill in `constructive-db`

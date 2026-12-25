@@ -9,41 +9,15 @@ The billing system provides metered usage tracking, credit management, and quota
 | `billing_provider_module` | External provider bridge (Stripe, Paddle), webhook dedup |
 
 Related skills:
-- **`constructive-db-billing`**: SQL-level internals, AST code generation pipeline, locking patterns
 - **`constructive-security`**: Authorization policy types used by billing RLS
 - **`constructive-security`**: How to provision RLS and grants via SDK
 - **`constructive-platform`**: Blueprint provisioning overview
 
 ---
 
-## Architecture Overview
+## Billing Overview
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        billing_module                               │
-│                                                                     │
-│  ┌──────────┐   ┌───────────┐   ┌──────────┐   ┌───────────────┐  │
-│  │  meters   │   │ balances  │   │  ledger  │   │ meter_credits │  │
-│  │ (config)  │   │ (state)   │   │ (audit)  │   │ (grants)      │  │
-│  └─────┬─────┘   └─────┬─────┘   └────┬─────┘   └───────┬───────┘  │
-│        │               │              │                  │          │
-│        └───────┬───────┘              │                  │          │
-│                │                      │                  │          │
-│         record_usage()  ──────────────┘                  │          │
-│         check_billing_quota()                            │          │
-│                                          meter_credits_trigger()    │
-│                                        (auto-updates balance)       │
-├─────────────────────────────────────────────────────────────────────┤
-│                   billing_provider_module (optional)                 │
-│                                                                     │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌─────────────────┐   │
-│  │ billing_customers │  │ billing_products  │  │ billing_events  │   │
-│  └──────────────────┘  └──────────────────┘  └─────────────────┘   │
-│  ┌──────────────────────┐                                           │
-│  │ billing_subscriptions │   process_billing_event()                │
-│  └──────────────────────┘   (idempotent webhook dedup)              │
-└─────────────────────────────────────────────────────────────────────┘
-```
+Define meters, grant credits, and record usage through the SDK. Billing applies quotas, keeps balances and ledger entries current, and can optionally integrate with an external payment provider.
 
 ---
 
@@ -62,13 +36,13 @@ Key properties:
 
 ### Balances
 
-One row per (entity, meter). Tracks current state without needing to aggregate the ledger. Updated atomically by `record_usage` under row-level locks.
+One row per (entity, meter). Tracks current state without needing to aggregate the ledger. Recording usage updates the balance atomically.
 
 Key fields: `current_usage`, `effective_limit`, `purchased_credits`, `period_start`, `period_credits`, `rollover_credits`, `next_expires_at`.
 
 ### Credits
 
-Credits are granted via the `meter_credits` table (append-only). An AFTER INSERT trigger automatically updates the balance and writes a ledger entry. Three credit types control reset behavior:
+Grant credits via the ORM. A successful grant updates the balance and appears in the ledger. Three credit types control reset behavior:
 
 | Type | On period reset | Example |
 |---|---|---|
@@ -96,14 +70,7 @@ Enable billing in your blueprint's modules list:
 modules: ['billing_module']
 ```
 
-This creates:
-- `meters` table — meter definitions and configuration
-- `balances` table — per-entity usage state (locked during writes)
-- `ledger` table — append-only audit trail of all state changes
-- `meter_credits` table — credit grants (trigger auto-updates balances)
-- `record_usage()` — usage recording + enforcement (SECURITY DEFINER)
-- `check_billing_quota()` — read-only capacity check (SECURITY DEFINER, STABLE)
-- `meter_credits_trigger` — AFTER INSERT trigger on meter_credits
+This enables meter definitions, per-entity balances, a ledger, credit grants, usage recording, and quota checks.
 
 ### billing_provider_module
 
@@ -113,12 +80,7 @@ Optional bridge to external payment providers:
 modules: ['billing_module', 'billing_provider_module']
 ```
 
-This adds:
-- `billing_customers` — maps entities to Stripe/Paddle customer IDs
-- `billing_products` — maps internal products to external product IDs
-- `billing_subscriptions` — subscription lifecycle tracking
-- `billing_events` — webhook dedup via idempotency key
-- `process_billing_event()` — idempotent dedup gate
+This enables external customer and product mappings, subscription tracking, and webhook deduplication.
 
 ---
 
@@ -178,7 +140,7 @@ await db.meter.create({
 
 ## Granting Credits (via ORM)
 
-Credits are granted by inserting into `meter_credits`. The trigger handles balance updates and ledger entries automatically.
+Create a credit grant through the ORM. You do not need to update the balance or ledger separately.
 
 ```ts
 // Monthly plan grant (resets each period)
@@ -226,33 +188,11 @@ await db.meterCredit.create({
 });
 ```
 
-### Credit Grant Flow (pseudocode)
-
-```
-ON INSERT into meter_credits:
-  meter = LOOKUP meter by meter_id
-  balance = UPSERT balance for (entity_id, meter.slug)
-
-  balance.purchased_credits += amount
-  balance.effective_limit = balance.plan_limit + balance.purchased_credits
-
-  IF credit_type = 'period':
-    balance.period_credits += amount
-
-  IF credit_type = 'rollover':
-    balance.rollover_credits += amount
-
-  IF expires_at IS SET:
-    balance.next_expires_at = MIN(balance.next_expires_at, expires_at)
-
-  WRITE ledger entry (type: 'credit_purchase', delta: +amount)
-```
-
 ---
 
 ## Recording Usage
 
-`record_usage` is a SECURITY DEFINER function. Call it from cloud functions (Knative workers) or custom GraphQL mutations with service-role access:
+Call `recordUsage` from a cloud function or custom GraphQL mutation with service-role access:
 
 ```ts
 const result = await client.recordUsage({
@@ -264,93 +204,7 @@ const result = await client.recordUsage({
 // Returns: boolean (true = allowed, false = over quota or meter not found)
 ```
 
-### `record_usage` Full Flow (pseudocode)
-
-```
-FUNCTION record_usage(slug, entity_id, quantity, metadata):
-  meter = LOOKUP meter by slug
-  IF meter NOT FOUND: RETURN false
-
-  balance = LOCK balance row for (entity_id, slug)   ← FOR UPDATE
-  IF balance NOT FOUND:
-    balance = CREATE default balance row              ← lazy-init
-    LOCK the new row
-
-  ┌──────────────────────────────────────────────┐
-  │ PHASE 1: Credit Expiration                   │
-  │ (runs BEFORE period reset)                   │
-  ├──────────────────────────────────────────────┤
-  │ IF balance.next_expires_at <= now():         │
-  │   expired = AGGREGATE expired credits        │
-  │   FOR EACH type (permanent, period, rollover)│
-  │     balance.purchased_credits -= amount      │
-  │     IF type = period:                        │
-  │       balance.period_credits -= amount       │
-  │     IF type = rollover:                      │
-  │       balance.rollover_credits -= amount     │
-  │   DELETE expired credit rows                 │
-  │   RECALCULATE effective_limit                │
-  │   UPDATE next_expires_at to next soonest     │
-  │   WRITE ledger (type: 'expired')             │
-  └──────────────────────────────────────────────┘
-
-  ┌──────────────────────────────────────────────┐
-  │ PHASE 2: Period Reset                        │
-  │ (runs AFTER expiration)                      │
-  ├──────────────────────────────────────────────┤
-  │ IF meter.period_interval IS NOT NULL         │
-  │   AND balance.period_start                   │
-  │       + meter.period_interval <= now():      │
-  │                                              │
-  │   unused = effective_limit - current_usage   │
-  │                                              │
-  │   // Handle rollover                         │
-  │   IF balance.rollover_credits > 0:           │
-  │     rollover = MIN(unused, rollover_credits, │
-  │                    meter.rollover_cap)        │
-  │     balance.purchased_credits -= rollover_cr │
-  │     balance.purchased_credits += rollover    │
-  │     balance.rollover_credits = rollover      │
-  │     WRITE ledger (type: 'rollover')          │
-  │                                              │
-  │   // Zero period credits                     │
-  │   balance.purchased_credits -= period_credits│
-  │   balance.period_credits = 0                 │
-  │                                              │
-  │   // Reset usage counter                     │
-  │   WRITE ledger (type: 'reset',               │
-  │                 delta: -current_usage)        │
-  │   balance.current_usage = 0                  │
-  │   RECALCULATE effective_limit                │
-  │   balance.period_start = now()               │
-  └──────────────────────────────────────────────┘
-
-  ┌──────────────────────────────────────────────┐
-  │ PHASE 3: Quota Check + Universal Waterfall   │
-  ├──────────────────────────────────────────────┤
-  │ new_usage = balance.current_usage + quantity  │
-  │                                              │
-  │ IF new_usage <= balance.effective_limit:      │
-  │   → ALLOW (meter has capacity)               │
-  │                                              │
-  │ ELSE IF meter.credit_cost > 0:               │
-  │   → TRY universal credits waterfall          │
-  │   (see "Universal Credits Waterfall" below)  │
-  │                                              │
-  │ ELSE:                                        │
-  │   → REJECT (over quota, no fallback)         │
-  └──────────────────────────────────────────────┘
-
-  ┌──────────────────────────────────────────────┐
-  │ PHASE 4: Record Usage                        │
-  ├──────────────────────────────────────────────┤
-  │ balance.current_usage += quantity             │
-  │ UPDATE balance                               │
-  │ WRITE ledger (type: 'increment',             │
-  │               delta: +quantity)               │
-  │ RETURN true                                  │
-  └──────────────────────────────────────────────┘
-```
+`recordUsage` records allowed usage and refuses an unknown meter or an amount beyond available capacity. It respects credit expiration, period boundaries, and the configured universal credit fallback.
 
 ### Quantity
 `quantity` defaults to 0 — callers must specify explicitly.
@@ -359,7 +213,7 @@ FUNCTION record_usage(slug, entity_id, quantity, metadata):
 
 ## Checking Quotas
 
-`check_billing_quota` is a **read-only** capacity check (STABLE function):
+`checkBillingQuota` checks available capacity without recording usage or changing balances:
 
 ```ts
 const hasCapacity = await client.checkBillingQuota({
@@ -370,44 +224,7 @@ const hasCapacity = await client.checkBillingQuota({
 // Returns: boolean (true = has capacity, false = would exceed quota)
 ```
 
-### `check_billing_quota` Flow (pseudocode)
-
-```
-FUNCTION check_billing_quota(slug, entity_id, quantity):
-  meter = LOOKUP meter by slug
-  IF meter NOT FOUND: RETURN false
-
-  balance = READ balance for (entity_id, slug)   ← NO lock (read-only)
-  IF balance NOT FOUND: RETURN true               ← no usage yet = OK
-
-  // Simulate expiration in local variables (no writes)
-  check_usage = balance.current_usage
-  check_limit = balance.effective_limit
-
-  IF balance.next_expires_at <= now():
-    expired_total = SUM expired credit amounts
-    check_limit -= expired_total
-
-  // Simulate period reset in local variables (no writes)
-  IF meter.period_interval IS NOT NULL
-    AND balance.period_start + meter.period_interval <= now():
-    check_usage = 0
-    check_limit = RECALCULATE (plan_limit + adjusted credits)
-
-  // Check capacity
-  IF check_usage + quantity <= check_limit:
-    RETURN true
-
-  // Try universal waterfall (also read-only)
-  IF meter.credit_cost > 0:
-    universal_balance = READ balance for (entity_id, 'universal')
-    cost = meter.credit_cost * quantity
-    IF universal has capacity for cost: RETURN true
-
-  RETURN false
-```
-
-**Important:** This function is STABLE (read-only, no side effects). It is safe for use in RLS policy expressions — PostgreSQL will not trigger per-row writes.
+A quota check considers expired credits, the current billing period, and any enabled universal fallback. The result does not reserve capacity for a later write.
 
 ---
 
@@ -461,58 +278,7 @@ Period 1                    Period 2                    Period 3
 
 Credits can have an `expires_at` timestamp. Expiration is enforced lazily — expired credits are cleaned up on the next call to `record_usage`.
 
-### Expiration Flow (pseudocode)
-
-```
-// Runs inside record_usage, BEFORE period reset
-
-IF balance.next_expires_at <= now():
-  expired_credits = FIND all meter_credits
-    WHERE entity_id = entity AND meter_id = meter
-    AND expires_at <= now()
-
-  // Aggregate by type
-  expired_permanent = SUM(amount) WHERE credit_type = 'permanent'
-  expired_period    = SUM(amount) WHERE credit_type = 'period'
-  expired_rollover  = SUM(amount) WHERE credit_type = 'rollover'
-  expired_total     = expired_permanent + expired_period + expired_rollover
-
-  // Subtract from balance
-  balance.purchased_credits -= expired_total
-  balance.period_credits    -= expired_period
-  balance.rollover_credits  -= expired_rollover
-  balance.effective_limit   = balance.plan_limit + balance.purchased_credits
-
-  // Clean up
-  DELETE expired credit rows
-  balance.next_expires_at = MIN(remaining credits' expires_at) or NULL
-  WRITE ledger (type: 'expired', delta: -expired_total)
-```
-
-### Why expiration runs before period reset
-
-```
-  record_usage called
-         │
-         ▼
-  ┌─────────────────┐
-  │  1. EXPIRATION   │  ← Remove dead credits first
-  └────────┬────────┘
-           ▼
-  ┌─────────────────┐
-  │  2. PERIOD RESET │  ← Rollover calculated on surviving credits only
-  └────────┬────────┘
-           ▼
-  ┌─────────────────┐
-  │  3. QUOTA CHECK  │  ← Check against clean state
-  └────────┬────────┘
-           ▼
-  ┌─────────────────┐
-  │  4. RECORD USAGE │
-  └─────────────────┘
-```
-
-If expiration ran after reset, expired credits could inflate the rollover calculation — carrying forward credits that should already be gone.
+Expired credits no longer count toward available capacity, including when a new period starts. Expired credits do not roll over.
 
 ---
 
@@ -520,28 +286,7 @@ If expiration ran after reset, expired credits could inflate the rollover calcul
 
 Rollover credits carry unused capacity forward across period resets, up to a configurable cap.
 
-### Rollover Calculation (pseudocode)
-
-```
-// Runs during period reset, inside record_usage
-
-unused = balance.effective_limit - balance.current_usage
-
-IF balance.rollover_credits > 0:
-  // How much can carry forward?
-  rollover_amount = MIN(
-    unused,                    // can't roll over more than was unused
-    balance.rollover_credits,  // can't roll over more than rollover pool
-    meter.rollover_cap         // can't exceed the cap (NULL = unlimited)
-  )
-
-  // Replace old rollover with new
-  balance.purchased_credits -= balance.rollover_credits   // remove old
-  balance.purchased_credits += rollover_amount             // add carried
-  balance.rollover_credits = rollover_amount               // track new
-
-  WRITE ledger (type: 'rollover', delta: +rollover_amount)
-```
+Carry-forward is limited by the unused capacity, the available rollover credits, and the configured cap. A `null` cap imposes no additional limit.
 
 ### Rollover Example
 
@@ -568,33 +313,7 @@ Month 3: rollover_credits = 500, used 1200 of 1200 limit
 
 When a meter's own quota is exceeded, the system can fall back to a shared universal credit pool.
 
-### Waterfall Flow (pseudocode)
-
-```
-// Inside record_usage, after quota check fails
-
-IF meter.credit_cost IS NULL OR meter.credit_cost = 0:
-  RETURN false  ← no universal fallback configured
-
-cost = meter.credit_cost * quantity
-
-universal_balance = LOCK balance for (entity_id, 'universal')
-
-IF universal_balance NOT FOUND:
-  RETURN false  ← no universal pool
-
-// Apply same lazy checks to universal balance
-RUN expiration check on universal_balance
-RUN period reset on universal_balance
-
-IF universal_balance.current_usage + cost > universal_balance.effective_limit:
-  RETURN false  ← universal pool exhausted
-
-// Deduct from universal
-universal_balance.current_usage += cost
-WRITE ledger on universal meter (type: 'credit_deduction', delta: +cost)
-RETURN true  ← allowed via universal credits
-```
+Universal fallback requires a positive `credit_cost` and enough universal credits to pay for the requested quantity. If local quota is insufficient and the shared pool cannot cover the request, the request is refused.
 
 ### Waterfall Diagram
 
@@ -656,7 +375,7 @@ The `billing_provider_module` maps external payment events to internal billing o
 
 ### Webhook Processing
 
-The `process_billing_event` function provides idempotent webhook dedup:
+Call `processBillingEvent` with the provider's stable event ID before applying webhook effects:
 
 ```ts
 const isNewEvent = await client.processBillingEvent({
@@ -670,18 +389,7 @@ if (isNewEvent) {
 }
 ```
 
-### Webhook Dedup Flow (pseudocode)
-
-```
-FUNCTION process_billing_event(provider, idempotency_key, payload):
-  TRY INSERT into billing_events (provider, idempotency_key, payload)
-    ON CONFLICT (provider, idempotency_key) DO NOTHING
-
-  IF row was inserted:
-    RETURN true   ← new event, proceed with processing
-  ELSE:
-    RETURN false  ← duplicate, skip
-```
+The call returns `true` for a new event and `false` for a duplicate. Only apply the webhook's billing effects for a new event.
 
 ### Provider Tables
 
@@ -690,7 +398,7 @@ FUNCTION process_billing_event(provider, idempotency_key, payload):
 | `billing_customers` | Maps `(provider, entity_id)` to external customer IDs |
 | `billing_products` | Maps `(provider, resource_id)` to external product IDs |
 | `billing_subscriptions` | Subscription lifecycle (status, period boundaries, metadata) |
-| `billing_events` | Webhook dedup via `(provider, idempotency_key)` uniqueness |
+| `billing_events` | Tracks provider events for deduplication |
 
 ### Provider Integration Flow
 
@@ -705,7 +413,7 @@ FUNCTION process_billing_event(provider, idempotency_key, payload):
              │
              ▼
   ┌─────────────────────┐
-  │ process_billing_event│  ← Dedup check
+  │ processBillingEvent │  ← Dedup check
   │ (idempotency_key)   │
   └──────────┬──────────┘
          ┌───┴───┐
@@ -832,29 +540,6 @@ The admin chooses the credit type when granting — the system handles the rest.
 
 ---
 
-## Concurrency Model
+## Concurrent Usage
 
-```
-  Concurrent requests for same entity + meter:
-
-  Request A                    Request B
-      │                            │
-      ▼                            ▼
-  LOCK balance row ──────►  WAIT (blocked)
-      │                            │
-  expiration check                 │
-  period reset                     │
-  quota check                      │
-  update balance                   │
-  write ledger                     │
-  RELEASE lock ─────────►  ACQUIRE lock
-                                   │
-                               expiration check
-                               period reset
-                               quota check (sees A's usage)
-                               update balance
-                               write ledger
-                               RELEASE lock
-```
-
-`record_usage` uses row-level locking (FOR UPDATE) to serialize concurrent access to the same balance. This prevents double-spending and ensures correct quota enforcement under concurrency. `check_billing_quota` does NOT lock — it's a best-effort read that may be slightly stale.
+Concurrent usage requests cannot spend the same available capacity twice. A read-only quota check does not guarantee that a later usage request will fit.

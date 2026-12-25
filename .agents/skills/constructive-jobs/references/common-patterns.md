@@ -67,7 +67,7 @@ Sync data whenever specific fields change:
 }
 ```
 
-`watch_fields` means the UPDATE trigger only fires when `amount` or `status` actually change.
+`watch_fields` limits job creation to updates that change `amount` or `status`.
 
 ## 3. Conditional Trigger (Fire on Status Value)
 
@@ -85,7 +85,7 @@ Only fire when a specific field has a specific value:
 }
 ```
 
-Creates a WHEN clause: `WHEN (NEW.status = 'published')`. The trigger only fires on UPDATE when status equals `'published'`.
+An update queues the job only if the resulting `status` is `'published'`.
 
 **Note:** `condition_field` and `watch_fields` cannot both be specified.
 
@@ -109,7 +109,7 @@ Fire only when a row transitions from one status to another:
 }
 ```
 
-Creates a WHEN clause: `WHEN (NEW.status = 'published' AND OLD.status = 'draft')`. The trigger only fires when `status` changes from `'draft'` to `'published'`.
+An update queues the job only when `status` changes from `'draft'` to `'published'`.
 
 ## 3c. Compound Conditions with OR (MIME Type Filtering)
 
@@ -138,9 +138,9 @@ Fire when status transitions AND the row matches one of several MIME patterns:
 }
 ```
 
-## 3d. ProcessImageEmbedding (Composition Shorthand)
+## 3d. Generate Image Embeddings
 
-For the common pattern of embedding image files on insert, use `ProcessImageEmbedding` instead of manually wiring SearchVector + JobTrigger:
+Use `ProcessImageEmbedding` to generate embeddings for newly added image files:
 
 ```typescript
 nodes: [
@@ -149,7 +149,7 @@ nodes: [
 ]
 ```
 
-Equivalent to manually configuring SearchVector (512-dim, HNSW, cosine) + JobTrigger (INSERT, `mime_type LIKE 'image/%'`). Override defaults as needed:
+By default, eligible images get a 512-dimensional embedding with cosine similarity search. Override the defaults as needed:
 
 ```typescript
 {
@@ -257,7 +257,7 @@ nodes: [
 
 ## 8. Embedding Generation Note
 
-`SearchVector` and `SearchUnified` nodes already auto-create embedding job triggers when `enqueue_job: true` (the default). Use `JobTrigger` only for custom processing beyond embedding generation:
+`SearchVector` and `SearchUnified` automatically queue embedding jobs when `enqueue_job: true` (the default). Use `JobTrigger` only for custom processing beyond embedding generation:
 
 ```typescript
 nodes: [

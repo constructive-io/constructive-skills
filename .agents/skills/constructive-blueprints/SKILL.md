@@ -63,8 +63,7 @@ curated blueprints. Read the row until its `status` leaves `pending` /
 ### Merkle Hashing
 
 - `definition_hash` — Merkle root of the entire blueprint definition
-- `table_hashes` — per-table UUIDv5 hashes for structural comparison
-- Backend-computed via trigger using `uuid_generate_v5(uuid_ns_url(), jsonb::text)`
+- `table_hashes` — per-table fingerprints for structural comparison
 - Enables deduplication, provenance tracking, and structural diffing
 
 ### Module Presets
@@ -77,7 +76,7 @@ Constructive DB owns the backend module arrays for three supported presets. Reso
 | `b2b:storage` | Hardened auth plus organizations and storage infrastructure |
 | `full` | Complete reference capability set |
 
-The canonical source lives in `constructive-db/packages/node-type-registry/src/module-presets/`. Blocks maps these backend profiles to frontend preset roots, but frontend installation remains a separate decision owned by [`constructive-blocks`](../constructive-blocks/SKILL.md).
+Blocks maps these backend profiles to frontend preset roots, but frontend installation remains a separate decision owned by [`constructive-blocks`](../constructive-blocks/SKILL.md).
 
 A preset names the *modules* a database installs. The *content* seeded into them — a trust ladder, a limit baseline — is requested separately as an option on a module entry (`["events_module", { "trust_ladder": "humanity" }]`), and no shipped preset requests one today.
 
@@ -96,7 +95,7 @@ The node type registry defines all node types available in blueprint definitions
 - **Limit nodes** — enforce, track, and warning nodes, including `LimitEnforceCounter`, `LimitTrackUsage`, and `LimitWarningRate`
 - **Security nodes** — the Authz nodes, including the `AuthzColumnSecurity` write guard; the platform-applied `AuthzHumanOnly` mechanism is documented separately (see `constructive-security`)
 
-See [node-reference.md](./references/node-reference.md), generated from the registry, for every node: where a blueprint names it, whether a table can name it as a string, and its parameters.
+See [node-reference.md](./references/node-reference.md) for every node: where a blueprint names it, whether a table can name it as a string, and its parameters.
 
 ## References
 
@@ -106,7 +105,7 @@ See [node-reference.md](./references/node-reference.md), generated from the regi
 | [blueprints.md](./references/blueprints.md) | System reference — templates, construction, hashing |
 | [module-presets.md](./references/module-presets.md) | Preset catalog, shape, and per-module rationale |
 | [node-type-registry.md](./references/node-type-registry.md) | The node families, and where each goes in a blueprint |
-| [node-reference.md](./references/node-reference.md) | Every node and its parameters, generated from the registry |
+| [node-reference.md](./references/node-reference.md) | Every node and its authoring parameters |
 
 ## Cross-References
 

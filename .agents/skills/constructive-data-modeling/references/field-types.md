@@ -1,6 +1,6 @@
 # FieldType & FieldDefault Reference
 
-Structured JSONB representations of PostgreSQL types and default value expressions. Stored in `metaschema_public.field.type` and `metaschema_public.field.default_value`.
+Use `FieldType` and `FieldDefault` objects to describe field types and defaults in the Blueprint and SDK APIs.
 
 TypeScript interfaces: `FieldType`, `FieldDefault` from `@constructive-io/node-type-registry`.
 
@@ -104,7 +104,7 @@ interface FieldDefault {
 | FieldDefault | SQL |
 |-------------|-----|
 | `{ function: 'encode', args: [{ function: 'gen_random_bytes', args: [16] }, 'hex'] }` | `encode(gen_random_bytes(16), 'hex')` |
-| `{ function: 'lpad', args: ['', 32, '0'], cast: { name: 'bit', args: [32] } }` | `lpad('', 32, '0')::bit(32)` |
+| `{ function: 'lower', args: ['DRAFT'] }` | `lower('DRAFT')` |
 
 ### Operator expressions
 
@@ -154,7 +154,7 @@ await db.field.create({
 
 ## Validation
 
-The `validate_field_type` and `validate_field_default` triggers on `metaschema_public.field` reject non-object inputs. Passing `"type": "text"` (a JSON string) returns:
+Field types and defaults must use their object forms. Passing `"type": "text"` (a JSON string) returns:
 
 ```
 FieldType must be an object, got string

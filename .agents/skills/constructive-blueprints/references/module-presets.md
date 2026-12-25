@@ -1,10 +1,10 @@
 # Backend module presets
 
-Constructive DB owns preset definitions and their module closure. Skills may name the supported profiles and explain when they apply, but must not duplicate the module arrays or reconstruct them from frontend features.
+Use the supported preset names rather than copying module arrays or reconstructing them from frontend features.
 
 ## Source of truth
 
-The canonical source is `constructive-db/packages/node-type-registry/src/module-presets/`, exported through that package's preset registry. Resolve the preset at provisioning time from the installed Constructive DB version.
+Resolve the preset at provisioning time using the installed platform version.
 
 The supported profiles are:
 

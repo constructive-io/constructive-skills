@@ -23,7 +23,7 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 | **constructive-data-modeling** | constructive-sdk-tables, fields, relations, constraints, indexes, sdk-database | Tables, fields, relations, constraints, indexes (SDK CRUD) |
 | **constructive-billing** | constructive-sdk-billing, constructive-sdk-limits | Billing, limits, plans, credits, feature flags, meters |
 | **constructive-storage** | constructive-sdk-uploads | Uploads, buckets, presigned URLs, file lifecycle |
-| **constructive-sites** | sites-*/mantra skills from constructive-db | Sites — static sites, releases/rollback, previews, versioned pages, Mantra, content presets, app links and deep links (SDK ORM) |
+| **constructive-sites** | *(standalone)* | Sites — static sites, releases/rollback, previews, versioned pages, Mantra, content presets, app links and deep links (SDK ORM) |
 | **constructive-search** | search refs from constructive-sdk-graphql, graphile-postgis | All search strategies — tsvector, BM25, trigram, pgvector, PostGIS, unified |
 | **constructive-agents** | constructive-sdk-ai | AI — agent module, LLM, RAG, embeddings, agentic-kit |
 | **constructive-events** | constructive-sdk-events | EventTracker, achievements, referrals, invite virality |
@@ -69,7 +69,7 @@ node scripts/check-skills.mjs --cli-llms path/to/llms.json
 
 ### Rule: Document the SDK/ORM API Surface Only — Never Direct SQL
 
-Skills in this repository are API documentation for app builders. All examples MUST use the public SDK/ORM surface (`db.table.update(...)`, `db.query.requireStepUp(...)`, blueprint JSON, generated hooks/CLI) — never raw SQL (`UPDATE metaschema_public.table SET ...`, `psql`, direct table access). SQL is an internal implementation detail; showing it teaches agents to bypass the supported API. If a capability is only reachable via SQL, that's an SDK gap to flag — not something to document here. (Describing *generated* SQL behavior, e.g. "generates `WHEN (OLD.created_at < ...)`", is fine; authoring SQL is not.)
+Skills in this repository are API documentation for app builders. All examples MUST use the public SDK/ORM surface (`db.table.update(...)`, `db.query.requireStepUp(...)`, blueprint JSON, generated hooks/CLI) — not direct database access. Use the supported API for application-building examples. Public SQL tooling may document unrelated SQL. If a capability is only reachable via SQL, that's an SDK gap to flag — not something to document here. Describe what a registered node guarantees; do not show or describe the SQL it generates.
 
 ### Directory Structure
 

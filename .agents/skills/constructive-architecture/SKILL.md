@@ -67,15 +67,11 @@ Phase 2.3 uses **TypeScript Blueprints** (`BlueprintDefinition` from `node-type-
 
 1. Run `pnpm run create-db` — signs up via auth API, provisions database with an **explicit module list** (the `email-password` flow's module list — never `modules: ['all']`, which silently installs nothing; see gotchas.md PROVISION-001), writes endpoints to `.env`.
 2. Run `pnpm run provision`:
-   - *(Local SQL only)* Configure database-level settings (`deterministic_ids`, `simple_schema_names`, `schema_use_underscores`) via `ALTER DATABASE`
    - Run schema modules (each defines a `BlueprintDefinition` and calls `provisionBlueprint()`)
-   - *(Local SQL only)* Reset provision-only settings (deterministic IDs)
 3. Generate schema, SDK, and CLI from the live app endpoint (Phase 2.4).
 4. Build the frontend against the generated SDK (Phase 2.5+).
 
 > **Email verification & test users:** Never disable or bypass email verification with SQL. In local development, read verification emails from Mailpit (`http://localhost:8025`), confirm accounts via `constructive signup --confirm` (run by the person at their terminal), or provision verified local test users via the app admin plane (`constructive app members add` / `constructive app members defaults`).
->
-> Steps marked *(Local SQL only)* require a direct local PostgreSQL connection and are guarded behind `pgAvailable` in the template; when only GraphQL API access is available, they are skipped automatically.
 
 The resulting app tables must live in the Constructive-managed schema family for the database, not in a custom side schema.
 
@@ -109,7 +105,7 @@ Notes:
 
 ## Authz Policy Types
 
-Read the `constructive-security` skill for the full list of 14 valid Authz* policy types, their configs, and semantics. Read the `constructive-db-data-modules` skill for the Data* → Authz* pairing table.
+See [`constructive-security`](../constructive-security/SKILL.md) for the public Authz policies and their parameters.
 
 There is no `AuthzOwnershipInEntity` type. `DataOwnershipInEntity` pairs with `AuthzEntityMembership` and/or `AuthzMemberOwner`. Do not pair it with a bare `AuthzDirectOwner`: permissive policies are ORed, so the owner arm would keep granting access after the owner is removed from the entity. `AuthzDirectOwner` is for personal tables with no membership context.
 

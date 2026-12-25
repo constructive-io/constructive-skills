@@ -857,7 +857,7 @@ pnpm build
 
 ### Cause
 
-A table declared `policies: [{ $type: 'AuthzEntityMembership', data: { entity_field: 'entity_id', membership_type: 2 }, … }]`, but the app was provisioned with the `auth:hardened` preset (or a basic auth module list), which has **no** org-scoped memberships modules. The org-scoped membership SPRT that `AuthzEntityMembership` resolves does not exist, so the construct aborts.
+A table declared `policies: [{ $type: 'AuthzEntityMembership', data: { entity_field: 'entity_id', membership_type: 2 }, … }]`, but the app was provisioned with the `auth:hardened` preset (or a basic auth module list), which has **no** org-scoped memberships modules. Blueprint construction fails because this policy requires org membership support.
 
 ### Solution
 
