@@ -151,20 +151,6 @@ Pass `--json` for one JSON envelope on stdout: `{"ok":true,"data":...,"meta":{..
 | 4 | Person required (`signed-out`, `second-factor-required`, `person-required`): needs the person at their own terminal |
 | 130 | Canceled at a prompt (nothing changed) or interrupted (Ctrl-C) |
 
-## Older cnc Commands (Pre-9.0)
-
-Legacy 8.x `cnc` commands are removed, and `~/.cnc` is not migrated.
-
-| Older command | Current (10.7.0+) |
-|---------------|-------------------|
-| `cnc context create <name> --endpoint <url>` | `constructive context add <api-endpoint> --name <name>` or `constructive login --api-endpoint <url>` |
-| `cnc context current` | `constructive context list` or `constructive status` |
-| `cnc context delete <name>` | `constructive context remove <name>` |
-| `cnc auth set-token <token>` | `constructive login` or CI env vars (`CONSTRUCTIVE_USER_ID`, `CONSTRUCTIVE_ACCESS_TOKEN`, `CONSTRUCTIVE_API_ENDPOINT`) |
-| `cnc auth status` | `constructive whoami` or `constructive status` |
-| `cnc auth logout` | `constructive logout` |
-| `cnc execute --query <q>` / `--file <path>` | `constructive api query <document>` / `constructive api mutate <document>` (`@file` or `-`) |
-
 ## Store & Environment Variables
 
 The shared store is `~/.constructive/` (or `<dir>/.constructive/` with `CONSTRUCTIVE_STASH_DIR=<dir>`), readable only by your OS user. Never edit it by hand or pass store paths to `--query`/`--variables`.

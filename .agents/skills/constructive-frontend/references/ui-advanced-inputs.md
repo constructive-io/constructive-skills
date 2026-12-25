@@ -301,7 +301,6 @@ const { valid, error } = validateJson(jsonString);
 - JsonInput lazy-loads the ace editor -- use Suspense boundaries if needed
 - All advanced inputs require `'use client'`
 - Use deep imports: `@constructive-io/ui/combobox` not `@constructive-io/ui`
-- Tailwind v4 syntax: use `bg-black/50` not `bg-opacity-*`, `shadow-xs` not `shadow-sm` (v3)
 - For Combobox in modals/dialogs, the popup uses `useFloatingOverlayPortalProps()` for correct z-index stacking
 - Debounce async searches in Autocomplete/Combobox -- the components only filter client-side by default
 - `useComboboxFilter` is client-side only; for server-side filtering, manage the items list yourself

@@ -202,53 +202,6 @@ export default async (params: any, context: any) => {
 };
 ```
 
-## Direct Database Access
-
-For SQL execution, use `pg-cache` for connection pool management. It provides automatic caching, cleanup callbacks, and graceful shutdown handling:
-
-```typescript
-import { getPgPool, close } from 'pg-cache';
-
-export default async (params: any, context: any) => {
-  const { query } = params;
-  
-  if (!query) {
-    return { error: 'Missing "query" in payload' };
-  }
-
-  // Get or create a cached pool (automatically reused across requests)
-  const pool = getPgPool({
-    host: process.env.PGHOST,
-    port: Number(process.env.PGPORT || 5432),
-    database: process.env.PGDATABASE || 'launchql',
-    user: process.env.PGUSER,
-    password: process.env.PGPASSWORD,
-  });
-
-  const result = await pool.query(query);
-  return { rowCount: result.rowCount, rows: result.rows };
-  
-  // Note: No manual cleanup needed - pg-cache handles pool lifecycle
-};
-```
-
-**Why pg-cache?**
-- **Automatic pool caching** — Pools are reused across function invocations
-- **Graceful shutdown** — Handles idle connection errors during cleanup
-- **LRU eviction** — Automatically disposes unused pools
-- **Cleanup callbacks** — Register callbacks for resource cleanup when pools are disposed
-
-For graceful shutdown in long-running processes:
-
-```typescript
-import { close } from 'pg-cache';
-
-process.on('SIGTERM', async () => {
-  await close();  // Gracefully close all cached pools
-  process.exit(0);
-});
-```
-
 ## Build Workflow
 
 Functions use makage for builds, which handles TypeScript compilation and asset copying:

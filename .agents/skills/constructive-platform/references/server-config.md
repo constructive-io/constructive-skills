@@ -1,7 +1,7 @@
 ---
 name: constructive-server-config
 description: Configure and run the Constructive GraphQL server (cnc server), GraphiQL explorer (cnc explorer), and code generation (cnc codegen). Use when asked to "start the server", "run cnc server", "start GraphQL API", "run GraphiQL", "configure API routing", "generate types", or when working with the Constructive CLI and PostGraphile.
-compatibility: Node.js 22+, PostgreSQL 17+, PostGraphile v5+, @constructive-io/cli 7.1.3+
+compatibility: Node.js 22+, PostgreSQL 18+, PostGraphile v5, @constructive-io/cli 7.1.3+
 metadata:
   author: constructive-io
 ---
@@ -22,7 +22,7 @@ Use this skill when:
 
 ## Prerequisites
 
-- PostgreSQL 17+ running with a deployed Constructive database (see `pgpm` skill — `references/docker.md` and `references/env.md`)
+- PostgreSQL 18+ running with a deployed Constructive database (see [deployment](./deployment.md#database-deployment))
 - `@constructive-io/cli` installed (`npm install -g @constructive-io/cli` or available from the monorepo)
 - Database users bootstrapped via `pgpm admin-users bootstrap --yes`
 

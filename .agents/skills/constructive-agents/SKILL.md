@@ -160,18 +160,7 @@ Read existing threads and messages through the generated typed SDK (`db.agentThr
 
 ## agentic-kit (Server-Side LLM Client)
 
-Multi-provider LLM client for **server-side, worker, and CLI** inference (never use in browser/frontend app code — frontend apps must use the Constructive agentic server routes above):
-
-```typescript
-import { createAgent } from '@constructive-io/agentic-kit';
-
-const agent = createAgent({
-  provider: 'anthropic',  // or 'ollama', 'openai'
-  model: 'claude-sonnet-4-20250514',
-});
-
-const response = await agent.generate({ prompt: 'Summarize this document...' });
-```
+Use `complete()` for a full response or `stream()` for incremental events in a server, worker, or CLI. See [Agentic Kit](./references/agentic-kit.md) for model and provider setup. Browser apps use the Constructive agentic server routes above.
 
 ## RAG Pattern
 
@@ -217,9 +206,11 @@ const result = await db.query.ragQuery(
 ).execute();
 ```
 
-Retrieve on the server, generate yourself — pass `text` (server embeds) or `vector` (raw, client-embedded):
+Retrieve on the server, generate yourself — pass `text` (server embeds) or `vector` (raw, client-embedded). Use the model descriptor from the [Agentic Kit reference](./references/agentic-kit.md#completion):
 
 ```typescript
+import { complete, getMessageText } from 'agentic-kit';
+
 // 1. Retrieve context via ORM
 const result = await db.document.findMany({
   where: { vectorEmbedding: { text: query, metric: 'COSINE' } }, // or { vector: queryEmbedding, metric: 'COSINE' }
@@ -229,10 +220,18 @@ const result = await db.document.findMany({
 }).execute();
 const docs = result.data?.documents?.nodes ?? [];
 
-// 2. Feed to LLM
-const answer = await agent.generate({
-  prompt: `Based on: ${docs.map(d => d.content).join('\n')}\n\nQuestion: ${query}`,
+// 2. Pass the retrieved documents to the model
+const reply = await complete(model, {
+  messages: [{
+    role: 'user',
+    content: `Based on: ${docs.map(d => d.content).join('\n')}\n\nQuestion: ${query}`,
+    timestamp: Date.now(),
+  }],
 });
+if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+  throw new Error(reply.errorMessage ?? reply.stopReason);
+}
+const answer = getMessageText(reply);
 ```
 
 See [rag-pipeline.md](./references/rag-pipeline.md) for the full RAG reference.

@@ -105,15 +105,14 @@ Swap this retrieval into any of the client-managed examples below to drop the cl
 The client-managed pattern: embed question → vector search → format context → LLM answer.
 
 ```typescript
-import OllamaClient from '@agentic-kit/ollama';
-import { createOllamaKit } from 'agentic-kit';
+import { complete, getMessageText, OllamaAdapter, OllamaClient } from 'agentic-kit';
 
 const ollamaClient = new OllamaClient('http://localhost:11434');
-const kit = createOllamaKit('http://localhost:11434');
+const model = new OllamaAdapter().createModel('llama3.2');
 
 async function ragQuery(question: string): Promise<string> {
   // 1. Embed the question
-  const queryEmbedding = await ollamaClient.generateEmbedding(question);
+  const { embedding: queryEmbedding } = await ollamaClient.generateEmbedding(question);
 
   // 2. Vector search via ORM
   const results = await db.document.findMany({
@@ -141,13 +140,16 @@ async function ragQuery(question: string): Promise<string> {
     .join('\n\n');
 
   // 4. Generate answer
-  return kit.generate({
-    model: 'llama3.2',
-    system: 'Answer based on the provided context. If the answer is not in the context, say so.',
+  const reply = await complete(model, {
+    systemPrompt: 'Answer based on the provided context. If the answer is not in the context, say so.',
     messages: [
-      { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}` },
+      { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() },
     ],
-  }) as Promise<string>;
+  });
+  if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+    throw new Error(reply.errorMessage ?? reply.stopReason);
+  }
+  return getMessageText(reply);
 }
 ```
 
@@ -169,7 +171,7 @@ interface RAGResult {
 }
 
 async function multiTableRAG(question: string): Promise<RAGResult[]> {
-  const embedding = await ollamaClient.generateEmbedding(question);
+  const { embedding } = await ollamaClient.generateEmbedding(question);
   const where = VECTOR_WHERE(embedding);
 
   const [contacts, documents, notes] = await Promise.all([
@@ -246,7 +248,7 @@ async function embedRecords(
     const text = textFields.map(f => record[f]).filter(Boolean).join('. ');
     if (!text.trim()) continue;
 
-    const embedding = await ollamaClient.generateEmbedding(text);
+    const { embedding } = await ollamaClient.generateEmbedding(text);
     await model.update({
       where: { id: record.id },
       data: { embedding },
@@ -296,22 +298,24 @@ async function routedRAG(question: string) {
   const allTables = ['contacts', 'documents', 'notes', 'tasks', 'events'];
 
   // Pass 1: Route — LLM decides which tables to search
-  const routerResponse = await kit.generate({
-    model: 'llama3.2',
-    prompt: `You are a query router. Available tables: ${allTables.join(', ')}
+  const routingPrompt = `You are a query router. Available tables: ${allTables.join(', ')}
 Reply with a JSON array of table names to search.
 Question: ${question}
-JSON array only:`,
-  }) as string;
+JSON array only:`;
+  const route = await complete(model, {
+    messages: [{ role: 'user', content: routingPrompt, timestamp: Date.now() }],
+  });
+  if (route.stopReason === 'error' || route.stopReason === 'aborted') {
+    throw new Error(route.errorMessage ?? route.stopReason);
+  }
 
   let tables = allTables;
-  const match = routerResponse.match(/\[.*\]/s);
+  const match = getMessageText(route).match(/\[.*\]/s);
   if (match) {
     tables = JSON.parse(match[0]).filter((t: string) => allTables.includes(t));
   }
 
   // Pass 2: Search — vector search selected tables
-  const embedding = await ollamaClient.generateEmbedding(question);
   const results = await multiTableRAG(question); // from above
   const topResults = results.filter(r => tables.includes(r.table)).slice(0, 10);
 
@@ -320,13 +324,16 @@ JSON array only:`,
     `[Source ${i + 1}] (${r.table}) ${r.label}\n${JSON.stringify(r.data)}`
   ).join('\n\n');
 
-  return kit.generate({
-    model: 'llama3.2',
-    system: 'Answer based on the provided CRM context. Be concise and specific.',
+  const reply = await complete(model, {
+    systemPrompt: 'Answer based on the provided CRM context. Be concise and specific.',
     messages: [
-      { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}` },
+      { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() },
     ],
-  }) as Promise<string>;
+  });
+  if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+    throw new Error(reply.errorMessage ?? reply.stopReason);
+  }
+  return getMessageText(reply);
 }
 ```
 

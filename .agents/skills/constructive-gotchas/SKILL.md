@@ -189,7 +189,7 @@ Allowed SQL is limited to:
 
 For local test users and membership defaults, use the app admin plane (`constructive app members add`, `constructive app members approve`, `constructive app members defaults`) or Mailpit (`http://localhost:8025`) rather than direct SQL mutations.
 
-If the SDK surface does not match the live platform, use a documented compatibility shim if one exists. Do not replace Phase 2.2 with a direct SQL provisioning path.
+Do not replace Phase 2.2 with direct SQL provisioning.
 
 ## PLATFORM-001
 
@@ -257,7 +257,7 @@ Per-database PostGraphile APIs expose plural connection queries only. Query the 
 
 ## SDK-004
 
-> The `provision.ts` template handles granteeName/roleName compatibility via `@constructive-io/sdk`. Refer to the SDK-004 history if you encounter issues in post-provision app code.
+Use the generated SDK's role and grant input types for the target endpoint.
 
 ## SDK-005
 
@@ -711,7 +711,7 @@ The grant is one of **two** independent requirements for working per-DB writes â
 
 ## PROVISION-RERUN-001
 
-If the provision script fails with `already exists` errors (e.g., `function "uuid_generate_v4" already exists with same argument types`), this means the database was already partially or fully provisioned from a previous run. This is NOT a platform mismatch.
+If provisioning fails with `already exists` errors, check whether the database was already partially or fully provisioned.
 
 Recovery:
 

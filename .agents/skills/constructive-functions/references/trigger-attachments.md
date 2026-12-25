@@ -15,7 +15,7 @@
 | `events` | string[] | required | Non-empty subset of `INSERT`, `UPDATE`, `DELETE`; upper-cased, de-duplicated and sorted on write |
 | `forEachRow` | boolean | `true` | Statement-level triggers are not expressible |
 | `whenAst` | JSON | optional | `WHEN (…)` condition — see below |
-| `event`, `functionName` | string | must be null | Legacy single-event / name columns used by reservations; a CHECK rejects them on attachments |
+| `event`, `functionName` | string | must be null | Reserved for platform-generated definitions; omit from attachments |
 | `category`, `tags`, `smartTags` | | optional | As on other metaschema objects |
 
 Selectable relations: `database`, `function`, `table`.

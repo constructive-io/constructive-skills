@@ -1,7 +1,7 @@
 ---
 name: constructive-graphql-codegen
 description: Generate type-safe React Query hooks, Prisma-like ORM client, or inquirerer-based CLI from GraphQL endpoints, schema files/directories, databases, or PGPM modules using @constructive-io/graphql-codegen. Also generates documentation (README, AGENTS.md, skills/, mcp.json). Use when asked to "generate GraphQL hooks", "generate ORM", "generate CLI", "set up codegen", "generate docs", "generate skills", "export schema", or when implementing data fetching for a PostGraphile backend.
-compatibility: Node.js 22+, PostgreSQL 14+, PostGraphile v5+ (optional)
+compatibility: Node.js 22+, PostgreSQL 18+ (database input), PostGraphile v5 (optional)
 metadata:
   author: constructive-io
   version: "4.5.x"
@@ -535,7 +535,7 @@ See `references/query-keys.md` for details.
 | No hooks generated | Add `reactQuery: true` |
 | No CLI generated | Add `cli: true` |
 | Schema not accessible | Verify endpoint URL and auth headers |
-| Missing `_meta` query | Ensure PostGraphile v5+ with Meta plugin |
+| Missing `_meta` query | Enable the Meta plugin in the PostGraphile v5 preset |
 | Type errors after regeneration | Delete output directory and regenerate |
 | Import errors | Verify generated code exists and paths match |
 | Auth errors at runtime | Verify the request-scoped endpoint, tenant identity, and credential binding |
