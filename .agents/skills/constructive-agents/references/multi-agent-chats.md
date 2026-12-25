@@ -47,6 +47,16 @@ There is no roster, no handoff limit and no extra GraphQL. Stay here unless one 
 
 A thread in this setup still has one assistant until its owner adds an agent.
 
+### Status of a Shared Thread
+
+With `has_thread_status` enabled, the thread summarizes all its runs, not just the last speaker:
+
+1. Any `waiting` run makes the thread `waiting`, even if another agent is still working.
+2. Otherwise, any `pending` or `running` run makes the thread `working`.
+3. Otherwise, the last status-changed run wins. A `failed` run or an `idle` run with reason `error` or `budget` makes the thread `failed`; other outcomes leave it `idle`, as does having no runs.
+
+The thread shows the winning run's reason and note, not a list of each agent's state. See [Agent Thread Status](./thread-status.md) for read state and list indicators.
+
 The names below are those of a database-scoped module, which Desktop uses. An entity-scoped module adds its prefix, for example `orgAgentThreadParticipant`, and its `create` inputs take `entityId` instead of `databaseId`. An app-scoped module takes neither.
 
 ## Set Up the Roster
