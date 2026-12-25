@@ -85,6 +85,17 @@ Goal shape: every app entity gets a table granted to `authenticated` and protect
 - An `already exists` error means the table is constructed — verify instead of re-running (`THRASH-001`). Use `verify-feature.sh blueprint-schemas` when the verification scripts are available, or `describe_schema` to inspect the live schema. Never use psql (`SQL-001`).
 - A relation that surfaces **after** tables exist: use `add_relation` (adds the FK column or junction table without recreating anything).
 
+### Exporting an existing schema
+
+Use the host's typed export tool if it registers one. The modules API's
+`exportBlueprint` query is the backend capability, not a tool guaranteed to
+be registered by the harness. If no export tool is available, use
+`describe_schema` for inspection and report that Blueprint export is
+unavailable in this host; do not substitute raw SQL or treat the schema
+description as a reusable Blueprint. See the
+[Blueprint export guide](../../constructive-blueprints/references/blueprint-export.md)
+for caller permissions, warnings, and what to review before rebuilding.
+
 ## Policies — `add_policies`
 
 `add_policies` adds `policies` (each a registry Authz `$type` with its `privileges` and `data`) to an existing table, and keeps the rules it has. A rule whose type reads columns that a Data node adds gets those columns when the table lacks them. `set_access` replaces every rule of a table instead. Call `describe_policy_type` for the types, and with one type for its parameters and the columns it needs, instead of relying on a list here.
