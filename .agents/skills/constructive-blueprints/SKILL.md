@@ -1,6 +1,6 @@
 ---
 name: constructive-blueprints
-description: "Define Constructive schemas declaratively with blueprints, templates, node types, definition hashes, and current backend module presets. Use when creating or copying a blueprint, choosing auth:hardened, b2b:storage, or full backend provisioning, or working with blueprint definitions and the node type registry."
+description: "Define Constructive schemas declaratively with blueprints, templates, node types, definition hashes, and current backend module presets. Use when creating, copying, or exporting a blueprint, choosing auth:hardened, b2b:storage, or full backend provisioning, or working with blueprint definitions and the node type registry."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -18,6 +18,7 @@ Use this skill when:
 - Choosing a current backend module preset (`auth:hardened`, `b2b:storage`, or `full`)
 - Understanding Merkle-style definition hashing for deduplication and provenance
 - Using `construct_blueprint()` or `copy_template_to_blueprint()`
+- Exporting a provisioned database schema as a reusable blueprint
 
 ## Core Concepts
 
@@ -59,6 +60,13 @@ blueprint.definition (JSONB)
 `blueprint_construction` row and enqueues the build, which takes 15–40 s for the
 curated blueprints. Read the row until its `status` leaves `pending` /
 `constructing` — see the `constructBlueprint` section of [blueprints.md](./references/blueprints.md).
+
+### Export a Provisioned Schema
+
+The modules API's read-only `exportBlueprint` query (`export_blueprint` on the
+backend) reconstructs a Blueprint definition from the live catalog under the
+caller's grants and row-level security. Review its warnings and access rules
+before using the definition for another build.
 
 ### Merkle Hashing
 
@@ -103,6 +111,7 @@ See [node-reference.md](./references/node-reference.md) for every node: where a 
 |------|---------|
 | [blueprint-definition-format.md](./references/blueprint-definition-format.md) | Full definition spec with examples |
 | [blueprints.md](./references/blueprints.md) | System reference — templates, construction, hashing |
+| [blueprint-export.md](./references/blueprint-export.md) | Export contract, permissions, warnings, and reuse workflow |
 | [module-presets.md](./references/module-presets.md) | Preset catalog, shape, and per-module rationale |
 | [node-type-registry.md](./references/node-type-registry.md) | The node families, and where each goes in a blueprint |
 | [node-reference.md](./references/node-reference.md) | Every node and its authoring parameters |
