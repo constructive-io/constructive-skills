@@ -88,6 +88,19 @@ That is how an agent chat becomes live: every message written to a thread reache
 
 Name the table by role rather than by `table_name` + `schema_name`: a `table_name` that matches nothing is a declaration, so a near-miss creates an empty table and puts the realtime lane on that. See [Referencing a module-generated table](../../constructive-blueprints/references/blueprint-definition-format.md#referencing-a-module-generated-table).
 
+### Live agent thread status
+
+With `has_thread_status: true`, add `DataRealtime` to the module's `thread` role, not its `message` role. Put this entry in the blueprint's `tables` array and adjust `scope` to match the installed module:
+
+```json
+{
+  "module": { "type": "agent", "scope": "app", "table": "thread" },
+  "nodes": [{ "$type": "DataRealtime", "data": { "operations": ["INSERT", "UPDATE"] } }]
+}
+```
+
+Use the generated thread subscription hook to refresh the thread list on changes. Render from `status`, `statusReason`, `statusNote`, and `statusChangedAt` rather than inferring status from new messages. Subscription access follows thread read permissions; actor-private read markers are separate. See [Agent Thread Status](../../constructive-agents/references/thread-status.md) for unread handling.
+
 ## Ephemeral Realtime
 
 Use `ephemeral: true` for high-frequency signals such as cursor positions, presence, and typing status.

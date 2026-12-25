@@ -100,6 +100,8 @@ Read
 standalone Data, Console modules, tenant descriptors, sessions, routing,
 capability evidence, or the host-owned Zustand store.
 
+For chat list indicators, see [Agent status](references/runtime-contract.md#agent-status) in the `@constructive/ai` item.
+
 Validate the portable contract from any working directory:
 
 ```bash

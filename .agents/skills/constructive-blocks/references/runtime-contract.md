@@ -58,6 +58,22 @@ For a custom composition, import `ConstructiveConsoleKitCore` and the matching
 `{id}ConsoleModule` exports. The installed modules are the module catalog; do
 not create a parallel catalog.
 
+## Agent status
+
+The `@constructive/ai` item includes `agent-status` for thread lists and agent rows. Import `threadAgentStatus`, `StatusLabel`, and the ring or rail primitives from the installed AI kit (`@/components/ui/ai`). The indicator is props-only: the host supplies the thread row and read state; the component does not fetch data or import the SDK.
+
+Pass `status`, `statusReason`, and `statusNote` to `threadAgentStatus`:
+
+| Thread status and reason | Indicator status | Note |
+|---|---|---|
+| `waiting` / `approval` | `approval` | Preserved |
+| Other `waiting`, including missing or unknown reasons | `input` | Show `statusNote` as plain text |
+| `working` | `running` | — |
+| `failed` | `failed` | Preserved |
+| `idle` | `idle` | — |
+
+The mapper returns `status` and optionally `statusNote`. For an unread result, compute `done` separately from the actor's read state; do not store it as a thread status. See [Agent Thread Status](../../constructive-agents/references/thread-status.md).
+
 ## Tenant descriptor and endpoint map
 
 Render the full console with a secret-free descriptor:

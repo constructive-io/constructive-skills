@@ -1,6 +1,6 @@
 ---
 name: constructive-agents
-description: "AI — agent module, LLM providers, RAG pipelines, embeddings, agentic-kit multi-provider client, Search* blueprint nodes (SearchUnified, SearchVector), ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks. Use when asked to 'add AI search', 'build RAG pipeline', 'embedding worker', 'agentic-kit', 'LLM integration', 'Ollama', 'Anthropic', 'OpenAI', 'file embedding', 'image embedding', 'chunking', 'SearchUnified', 'SearchVector', 'multiplayer agents', 'shared agents', 'multi-agent', 'agent handoff', 'agents talking to each other', 'has_participants', 'agent_id', or when working with AI features in blueprints."
+description: "AI — agent module, LLM providers, RAG pipelines, embeddings, agentic-kit multi-provider client, Search* blueprint nodes (SearchUnified, SearchVector), ProcessFileEmbedding/ProcessImageEmbedding/ProcessChunks. Use when asked to 'add AI search', 'build RAG pipeline', 'embedding worker', 'agentic-kit', 'LLM integration', 'Ollama', 'Anthropic', 'OpenAI', 'file embedding', 'image embedding', 'chunking', 'SearchUnified', 'SearchVector', 'multiplayer agents', 'shared agents', 'multi-agent', 'agent handoff', 'agents talking to each other', 'has_participants', 'agent_id', 'needs input', 'agent is thinking', 'unread', 'thread status', or when working with AI features in blueprints."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -22,6 +22,7 @@ Use this skill when:
 - Configuring multiplayer (shared) agent modules
 - Putting several agents in one chat, or deciding whether to
 - Working with multi-agent attribution
+- Showing thread status, attention, or unread indicators in a chat list
 
 ## Architecture
 
@@ -257,6 +258,10 @@ When `has_agents` is enabled, `agent_messages` includes an `agent_id` FK. This a
 
 By default a thread has one assistant. With `has_agents` and `has_participants`, its owner can add named agents that take turns in the same thread and hand it to each other, up to `max_handoffs` times per message (default 4). See [multi-agent-chats.md](./references/multi-agent-chats.md) for both setups, the GraphQL, and how people and agents address each other.
 
+### Thread Status and Read State
+
+Enable `has_thread_status` to show whether a thread is idle, working, waiting, or failed. Add `thread_status: { read_state: true }` for per-actor unread indicators across devices. A chatbot writes its thread status; a coding agent writes run status and the module rolls it up. See [thread-status.md](./references/thread-status.md) for setup, custom reasons, and the “needs me” list.
+
 ### Adding Behaviors to the Module's Tables
 
 The module generates its own tables, so a blueprint adds behavior to them by referencing the module rather than re-declaring a table by name — realtime on messages, history on threads, vector search on resources:
@@ -284,6 +289,7 @@ The agent module auto-registers these capabilities on install:
 | File | Content |
 |------|---------|
 | [multi-agent-chats.md](./references/multi-agent-chats.md) | One agent or several in a thread: module settings, roster GraphQL, addressing and handoffs |
+| [thread-status.md](./references/thread-status.md) | Thread and run status, “needs me” lists, and actor-private read state |
 | [agentic-kit.md](./references/agentic-kit.md) | Multi-provider LLM client reference |
 | [rag-pipeline.md](./references/rag-pipeline.md) | RAG pipeline patterns and examples |
 
