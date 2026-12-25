@@ -13,7 +13,7 @@ Use [agentic-kit](https://www.npmjs.com/package/agentic-kit) for inference in a 
 
 ## Completion
 
-`complete(model, context, options?)` returns an assistant message. Use `getMessageText()` to read its text. For Ollama, start the server and pull the model first (`ollama pull llama3.2`).
+`complete(model, context, options?)` returns an assistant message, including on provider failure. Check `stopReason` before reading text with `getMessageText()`. For Ollama, start the server and pull the model first (`ollama pull llama3.2`).
 
 ```typescript
 import { complete, getMessageText, OllamaAdapter, type Context } from 'agentic-kit';
@@ -41,6 +41,9 @@ const apiKey = process.env.ANTHROPIC_API_KEY;
 if (!claude || !apiKey) throw new Error('Anthropic model or API key missing');
 
 const reply = await complete(claude, context, { apiKey });
+if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+  throw new Error(reply.errorMessage ?? reply.stopReason);
+}
 ```
 
 ## Streaming

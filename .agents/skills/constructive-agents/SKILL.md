@@ -228,6 +228,9 @@ const reply = await complete(model, {
     timestamp: Date.now(),
   }],
 });
+if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+  throw new Error(reply.errorMessage ?? reply.stopReason);
+}
 const answer = getMessageText(reply);
 ```
 

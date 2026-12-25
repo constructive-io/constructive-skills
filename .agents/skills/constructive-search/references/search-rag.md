@@ -146,6 +146,9 @@ async function ragQuery(question: string): Promise<string> {
       { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() },
     ],
   });
+  if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+    throw new Error(reply.errorMessage ?? reply.stopReason);
+  }
   return getMessageText(reply);
 }
 ```
@@ -302,6 +305,9 @@ JSON array only:`;
   const route = await complete(model, {
     messages: [{ role: 'user', content: routingPrompt, timestamp: Date.now() }],
   });
+  if (route.stopReason === 'error' || route.stopReason === 'aborted') {
+    throw new Error(route.errorMessage ?? route.stopReason);
+  }
 
   let tables = allTables;
   const match = getMessageText(route).match(/\[.*\]/s);
@@ -324,6 +330,9 @@ JSON array only:`;
       { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() },
     ],
   });
+  if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+    throw new Error(reply.errorMessage ?? reply.stopReason);
+  }
   return getMessageText(reply);
 }
 ```

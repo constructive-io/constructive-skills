@@ -276,6 +276,9 @@ async function ragQuery(question: string): Promise<string> {
       { role: 'user', content: `Context:\n${context}\n\nQuestion: ${question}`, timestamp: Date.now() },
     ],
   });
+  if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+    throw new Error(reply.errorMessage ?? reply.stopReason);
+  }
   return getMessageText(reply);
 }
 ```
