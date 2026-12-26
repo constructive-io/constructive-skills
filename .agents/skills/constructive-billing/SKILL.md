@@ -1,6 +1,6 @@
 ---
 name: constructive-billing
-description: "Billing, limits, plans, credits, feature flags, meters, usage tracking, rate enforcement, and threshold warnings. Use for billing setup, meters, quota checks, universal credits, cap tables, LimitEnforceCounter, LimitEnforceAggregate, LimitEnforceFeature, LimitEnforceRate, LimitTrackUsage, LimitWarningCounter, LimitWarningAggregate, LimitWarningRate, plan application, credit expiration, rollover credits, or billing and limits in blueprints."
+description: "Billing, limits, plans, credits, feature flags, meters, usage tracking, rate enforcement, and threshold warnings. Use for billing setup, meters, quota checks, universal credits, overflow toggle, monthly spend limit, cap tables, LimitEnforceCounter, LimitEnforceAggregate, LimitEnforceFeature, LimitEnforceRate, LimitTrackUsage, LimitWarningCounter, LimitWarningAggregate, LimitWarningRate, plan application, credit expiration, rollover credits, or billing and limits in blueprints."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -133,6 +133,8 @@ Credits can have `expires_at` for lazy expiration enforcement.
 ## Universal Credits
 
 A fallback pool shared across meters. A meter opts in by setting `credit_cost > 0`. When a meter's own quota is exceeded, the system deducts `credit_cost * quantity` from the `universal` meter's balance.
+
+Each payer can turn this overflow off, cap it per UTC month, or leave it unlimited with the `setBillingOverflow` GraphQL mutation. See [Overflow and Monthly Spend Limit](./references/billing.md#overflow-and-monthly-spend-limit).
 
 ## Cap Tables & Plans
 

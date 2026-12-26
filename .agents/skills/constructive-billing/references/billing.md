@@ -54,7 +54,7 @@ Credits can also have an `expires_at` timestamp. Expired credits are automatical
 
 ### Universal Credits
 
-A fallback credit pool shared across meters. A meter opts in by setting `credit_cost > 0`. When a meter's own quota is exceeded, the system automatically deducts `credit_cost * quantity` from the `universal` meter's balance.
+A fallback credit pool shared across meters. A meter opts in by setting `credit_cost > 0`. When a meter's own quota is exceeded, the system automatically deducts `credit_cost * quantity` from the `universal` meter's balance, subject to the payer's [overflow settings](#overflow-and-monthly-spend-limit).
 
 The universal meter is just a regular meter with slug `'universal'` — it has its own balance, credits, and period settings.
 
@@ -366,6 +366,70 @@ Universal fallback requires a positive `credit_cost` and enough universal credit
   │ → REJECT (exhausted)  │
   └──────────────────────┘
 ```
+
+---
+
+## Overflow and Monthly Spend Limit
+
+Each payer controls whether over-quota usage may draw from the universal pool, and how many universal credits that overflow may consume per UTC calendar month. The settings live on the payer's `universal` balance. The mutation and query below are served by the `usage` GraphQL API.
+
+| Mode | `allowOverflow` | `monthlySpendLimit` |
+|---|---|---|
+| Off | `false` | `null`, or keep the previous limit |
+| Limited | `true` | Non-negative credit amount (`"0"` blocks all overflow that costs credits) |
+| Unlimited | `true` | `null` |
+
+The default is Unlimited. Unlimited only removes the monthly cap: the universal balance and other quota checks still apply.
+
+- The limit counts **universal credits**, not money.
+- A request that would push the month's overflow above the limit is refused as a whole; reaching the limit exactly is allowed. `checkBillingQuota` applies the same settings.
+- The settings do not affect included usage, charges covered by a non-universal [category pool](./category-meter.md), usage recorded directly on the `universal` meter, checkout purchases, or the Stripe invoice.
+- The month is independent of any meter's `periodInterval`. Changing the mode or limit does not reset the amount used.
+- Reversing an overflow charge made in the current month releases that amount.
+
+### Updating the settings
+
+The caller must be authenticated and be either the payer or hold `admin_account` for the payer organization. Send both settings each time.
+
+```graphql
+mutation SetOverflow($payerId: UUID!, $allowOverflow: Boolean!, $monthlySpendLimit: BigFloat) {
+  setBillingOverflow(input: {
+    entityId: $payerId
+    allowOverflow: $allowOverflow
+    monthlySpendLimit: $monthlySpendLimit
+  }) {
+    result
+  }
+}
+```
+
+```json
+{ "payerId": "<payer-uuid>", "allowOverflow": true, "monthlySpendLimit": "250.5" }
+```
+
+`result` is `false` when the payer has no `universal` balance yet; the mutation does not create one.
+
+### Reading the settings
+
+`billingBalances` is provided by `billing_provider_module` and only returns rows the caller can access.
+
+```graphql
+query OverflowSettings($payerId: UUID!) {
+  billingBalances(
+    first: 1
+    where: { entityId: { equalTo: $payerId }, meterSlug: { equalTo: "universal" } }
+  ) {
+    nodes {
+      allowOverflow
+      monthlySpendLimit
+      monthlySpendUsed
+      spendPeriodStart
+    }
+  }
+}
+```
+
+`monthlySpendUsed` belongs to the month in `spendPeriodStart`. Show it only when that is the start of the current UTC month; otherwise show zero.
 
 ---
 
