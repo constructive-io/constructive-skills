@@ -24,26 +24,15 @@ Constructive functions are TypeScript HTTP handlers deployed as Knative services
 ## Project Structure
 
 ```
-constructive-functions/
+constructive-db/
   functions/
     my-function/
-      src/
+      handlers/
+        handler.json      # Handler manifest
         index.ts          # Handler implementation
       __tests__/
         index.test.ts     # Tests
       package.json
-      tsconfig.json
-      Dockerfile          # Optional, for custom images
-  _runtimes/
-    node/
-      runner.js           # Shared HTTP server wrapper
-  k8s/
-    base/                 # Base K8s manifests
-    overlays/
-      local/              # Local development overlay
-      dev/                # Dev cluster overlay
-  pnpm-workspace.yaml
-  Makefile
 ```
 
 ## Function Handler Pattern
@@ -456,7 +445,7 @@ All other errors return 500.
 - Related skill: `graphql-codegen` for typed GraphQL SDK generation
 - Related skill: `pnpm-publishing` for full npm publishing workflow
 - Related skill: `pnpm-workspace` for workspace setup
-- [constructive-functions repo](https://github.com/constructive-io/constructive-functions)
+- [Functions in constructive-db](https://github.com/constructive-io/constructive-db/tree/main/functions)
 - [Knative Serving docs](https://knative.dev/docs/serving/)
 - [@constructive-io/knative-job-fn](https://www.npmjs.com/package/@constructive-io/knative-job-fn)
 - [pg-cache on npm](https://www.npmjs.com/package/pg-cache)
