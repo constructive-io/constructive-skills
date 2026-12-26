@@ -35,6 +35,7 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 | **constructive-functions** | Customer-authored functions & trigger attachments — `db.function` (sql/plpgsql/trigger kinds, validated `bodyAst`, `apiExposed`), `db.trigger` attachments (`events`, `whenAst`) |
 | **constructive-history** | Row history — DataHistory version tables, retention/partitioning, graphile-history (history, versionAt, versionsBetween, restore) |
 | **constructive-frontend** | UI primitives, visual composition, CRUD Stack cards, and custom domain UI patterns |
+| **constructive-page-context** | Page Context Protocol — annotate and scan visible UI for agent retrieval |
 | **constructive-codegen** | Optional generated clients for stable custom-domain schemas |
 | **constructive-orm** | Optional generated ORM patterns for stable custom-domain schemas |
 | **constructive-hooks** | Optional generated React Query hook patterns for fixed endpoints |
