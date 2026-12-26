@@ -26,7 +26,7 @@ Never install every skill with a wildcard selector — targeted installs keep ag
 
 ## Available Skills
 
-Skills are organized into 34 focused skills. Every skill has a `SKILL.md`, with references and executable helpers where useful.
+Skills are organized into 35 focused skills. Every skill has a `SKILL.md`, with references and executable helpers where useful.
 
 | Skill | Description |
 |-------|-------------|
@@ -55,6 +55,7 @@ Skills are organized into 34 focused skills. Every skill has a `SKILL.md`, with 
 | `constructive-functions` | Customer-authored functions & trigger attachments — `db.function` (sql/plpgsql/trigger kinds, validated `bodyAst`, `apiExposed`), `db.trigger` attachments (`events`, `whenAst`) |
 | `constructive-history` | Row history — DataHistory version tables, retention/partitioning, graphile-history (history, versionAt, versionsBetween, restore) |
 | `constructive-frontend` | Constructive UI primitives, visual composition, CRUD Stack cards, and custom domain UI patterns |
+| [`constructive-page-context`](.agents/skills/constructive-page-context/SKILL.md) | Page Context Protocol — annotate visible UI and scan DOM pointers for agent retrieval |
 | `constructive-codegen` | Optional generated clients for stable, custom domain UI and server workflows |
 | `constructive-orm` | Optional generated ORM patterns for stable custom-domain schemas |
 | `constructive-hooks` | Optional generated React Query hook patterns for fixed endpoints |
