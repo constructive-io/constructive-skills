@@ -40,6 +40,7 @@ A collection of skills for AI coding agents working with Constructive tooling. S
 | **constructive-orm** | Optional generated ORM patterns for stable custom-domain schemas |
 | **constructive-hooks** | Optional generated React Query hook patterns for fixed endpoints |
 | **constructive-platform** | Server config, services, domains, deployment, env, cloud functions, cnc CLI |
+| **constructive-devnet-release** | Release Constructive Hub and deploy to devnet through GitHub Actions |
 | **constructive-architecture** | Platform mental model — core model, baseline, endpoint map, provisioning flow, data-module/policy pairing |
 | **constructive-gotchas** | Platform gotchas with stable rule IDs (CODEGEN-001, TS-001, SERVER-001, …) |
 | **constructive-troubleshooting** | Failure recipes — exact error strings mapped to root causes and fixes |

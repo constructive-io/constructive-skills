@@ -26,7 +26,7 @@ Never install every skill with a wildcard selector — targeted installs keep ag
 
 ## Available Skills
 
-Skills are organized into 35 focused skills. Every skill has a `SKILL.md`, with references and executable helpers where useful.
+The collection contains 36 skills. Every skill has a `SKILL.md`, with references and executable helpers where useful.
 
 | Skill | Description |
 |-------|-------------|
@@ -60,6 +60,7 @@ Skills are organized into 35 focused skills. Every skill has a `SKILL.md`, with 
 | `constructive-orm` | Optional generated ORM patterns for stable custom-domain schemas |
 | `constructive-hooks` | Optional generated React Query hook patterns for fixed endpoints |
 | `constructive-platform` | Server config, services, domains, deployment, env, cloud functions, cnc CLI |
+| [`constructive-devnet-release`](.agents/skills/constructive-devnet-release/SKILL.md) | Release Constructive Hub and deploy to devnet through GitHub Actions |
 | `constructive-architecture` | Platform model, endpoint map, and provisioning and authorization concepts |
 | `constructive-gotchas` | Stable rule IDs for common build failures |
 | `constructive-harness` | Agent workflow and typed build tools |
