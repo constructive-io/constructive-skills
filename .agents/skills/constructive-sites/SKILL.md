@@ -1,6 +1,6 @@
 ---
 name: constructive-sites
-description: "Provision and deploy Constructive static sites with sitesProvisionStaticSite and deploySite. Manage release manifests, publish or roll back activeCommitId, set up preview routes, and use Merkle-versioned pages, Mantra auth pages, content presets, app links, and deep links. Use for site deploys, rollback, preview URLs, routing errors, and tenant db.site vs platform db.platformSite."
+description: "Provision and deploy Constructive static sites with sitesProvisionStaticSite and deploySite. Manage release manifests, publish or roll back activeCommitId, set up preview routes, and use Merkle-versioned pages, Mantra auth pages, hosted forms at /forms/<slug>, content presets, app links, and deep links. Use for site deploys, rollback, publishing or sharing a form, preview URLs, routing errors, and tenant db.site vs platform db.platformSite."
 metadata:
   author: constructive-io
   version: "1.0.0"
@@ -21,6 +21,7 @@ Use this skill when:
 - Reading **any historical release** without publishing it (time travel)
 - Authoring **pages** whose every write is versioned, and publishing a chosen version
 - Installing the **Mantra** page set (sign-in/up/out, reset, 2FA, OAuth callback, legal, robots/sitemap/webmanifest) onto a site
+- Publishing a **hosted form** (`/forms/<slug>`) that inserts submissions into a table, or embedding the Form Builder
 - Seeding a site with a **content preset** (`pages:legal`, `robots:no-ai`) without overwriting tenant edits
 - Associating a **mobile app** with a host (AASA / assetlinks) and adding `/l/<slug>` **deep links**
 - Deciding between the **tenant** (`db.site`) and **platform** (`db.platformSite`) surfaces
@@ -172,7 +173,7 @@ await db.siteDeepLink
   .unwrap();
 ```
 
-Details: [pages-and-content-presets.md](./references/pages-and-content-presets.md), [mantra.md](./references/mantra.md), [app-links.md](./references/app-links.md).
+Details: [pages-and-content-presets.md](./references/pages-and-content-presets.md), [mantra.md](./references/mantra.md), [forms.md](./references/forms.md), [app-links.md](./references/app-links.md).
 
 ## Error codes
 
@@ -207,6 +208,7 @@ Document these as gaps — do not work around them with SQL:
 | [releases-and-previews.md](./references/releases-and-previews.md) | Release manifests, publish/rollback, deploy history, named previews, time travel |
 | [pages-and-content-presets.md](./references/pages-and-content-presets.md) | Versioned pages, publishing a page version, `pages:legal` / `robots:no-ai` presets, provenance |
 | [mantra.md](./references/mantra.md) | Installing the Mantra page set, the `route_bindings` catalog, mixing one hostname across targets, entity scope |
+| [forms.md](./references/forms.md) | Hosted forms at `/forms/<slug>`: storing a form as a page, Form Builder, publishing and sharing, mounting `mantra:form`, submission security |
 | [app-links.md](./references/app-links.md) | `siteAppLink`, the derived AASA / assetlinks documents, `siteDeepLink` and `/l/<slug>` |
 
 ## Related Skills
