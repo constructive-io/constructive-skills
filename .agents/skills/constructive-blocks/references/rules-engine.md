@@ -29,8 +29,8 @@ Leaf `FieldCondition` nodes compare a dotted `field` path against a literal `val
 ```json
 {
   "all": [
-    { "field": "billingType", "op": "eq", "value": "company" },
-    { "field": "country", "op": "in", "value": ["DE", "FR", "NL"] }
+    { "field": "billingType", "operator": "eq", "value": "company" },
+    { "field": "country", "operator": "in", "value": ["DE", "FR", "NL"] }
   ]
 }
 ```
@@ -84,7 +84,7 @@ Attach `CrossFieldValidationRule` entries with a custom `message`, using either 
     "label": "End Date",
     "rules": [
       {
-        "when": { "field": "endDate", "op": "gte", "value": { "fieldRef": "startDate" } },
+        "when": { "field": "endDate", "operator": "gte", "value": { "fieldRef": "startDate" } },
         "message": "End date must be on or after start date."
       }
     ]
