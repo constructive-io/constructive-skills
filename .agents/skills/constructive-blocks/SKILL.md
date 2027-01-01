@@ -1,6 +1,6 @@
 ---
 name: constructive-blocks
-description: Select, install, compose, integrate, and verify the complete Constructive Blocks registry, its standalone feature packs, and Console Kit. Use when adding Constructive UI primitives, app shell or app bar, billing blocks, standalone feature-pack views, Console modules, backend-aligned presets, a custom tenant console, or the full Next.js Console Kit; when wiring explicit tenant endpoints, sessions, _meta capability evidence, or modular Zustand state; and when diagnosing registry, release, capability, or RLS boundaries.
+description: Discover, install, compose, integrate, and verify Constructive Blocks packages and the @constructive shadcn registry. Use for UIDocument / blocks-schema / meta-to-blocks declarative forms and screens, MetaProvider and _meta connected containers, relational/polymorphic/cardinality/hierarchy/spatial/user/avatar pickers, cross-field rules, FormWizard and form layouts, live Theme Picker, opt-in @constructive-forms/* packs (builder, markdown, postgis, 3d, latex), specialized dev/spatial/logic/auth/i18n/composite fields, @constructive-io/sheets CRUD grids, standalone feature packs, Console Kit, and registry or RLS diagnostics.
 ---
 
 # Constructive Blocks
@@ -9,6 +9,21 @@ Use Blocks as the frontend source of truth. Backend presets select database
 modules, registry roots install frontend source, Console capability discovery
 proves a public GraphQL shape, and authenticated requests establish effective
 PostgreSQL/RLS authority. Keep those as separate facts.
+
+## Component & package reference map
+
+Read only the focused reference file(s) needed for your task:
+
+| Topic | What it covers | Reference |
+| --- | --- | --- |
+| Declarative UI documents & layouts | `UIDocument` / `UISchema`, `blocks-schema`, `blocks-renderer`, `@constructive-io/blocks-ui`, `meta-to-blocks` (`tableToFormDocument`, `blocksToMetaTable`), `json-schema-to-blocks`, `flow-to-blocks`, `fieldBindings`, `FieldGroup` / `CollapsibleGroup` / `RepeaterGroup`, `FormWizard` / `FormStep`, `TermsOfServiceField`, versioned site-page forms | [`references/ui-documents.md`](references/ui-documents.md) |
+| Cross-field rules engine | Per-node predicates (`visibleWhen`, `disabledWhen`, `readOnlyWhen`, `requiredWhen`, `omitWhenHidden`), Condition AST, `computed`, `dependsOn` / `resetWhen`, `optionsWhen`, `validateWhen` / `rules`, runtime evaluation & cycle checks | [`references/rules-engine.md`](references/rules-engine.md) |
+| `MetaProvider` & `_meta` containers | `MetaProvider`, `useMetaModel` / `useMetaList` / `useMetaRecord` / `useMetaOptions`, `createMetaOptionsAdapter`, connected user/avatar/markdown adapters, `@constructive-io/ui/connected` (`ConstructiveBillingConsole`, `ConstructiveOrgMembers`, `ConstructiveStorageBrowser`, integrations), `@constructive-io/data` | [`references/connected-meta.md`](references/connected-meta.md) |
+| Relational, search, media & user pickers | `RelationPicker`, `PolymorphicRef`, `HasOnePicker`, `HasManyPicker`, `ManyToManyPicker`, `HierarchyPicker`, `SpatialRelationPicker`, `Autocomplete`, `MediaOptionPicker`, `AvatarPicker`, `PeoplePicker`, `AvatarUploadField`, `UserDirectoryProvider`, `UserPicker`, `UserProfileAvatar` | [`references/pickers-and-users.md`](references/pickers-and-users.md) |
+| Opt-in `@constructive-forms/*` packs & Theme Picker | Plugin API (`defineFormField`, `defineReactFormField`), `@constructive-forms/builder` (`FormBuilderStudio`, `createSitePageFormAdapter`), `@constructive-forms/markdown`, `@constructive-forms/postgis`, `@constructive-forms/3d`, `@constructive-forms/latex`, `@constructive-forms/country-flags`, `@constructive-io/integration-icons`, `ColorThemePickerField` & color/theme tokens | [`references/form-packs-and-theming.md`](references/form-packs-and-theming.md) |
+| Specialized fields & workspace tools | Dev-infra (`developer-fields`), spatial/3D (`spatial-inputs`), logic & scheduling (`ConditionBuilder`, `FormulaField`, `FieldMapping`, `PermissionsMatrix`, `KeyValuePairs`, `RecordTree`, schedules), auth/security (`AuthGate`, `StepUpGate`, `TotpSetupCard`, `OtpInput`), i18n (`FormLocaleProvider`, `LocaleSwitcher`, `TranslationsField`), contact/composite/media/decorative fields, `CardStack`, `workspace-kit`, `schema-builder`, `command-palette` | [`references/specialized-fields.md`](references/specialized-fields.md) |
+| `@constructive-io/sheets` CRUD grid | `SheetsProvider`, `Sheets`, `SheetsWorkspace`, `useSheets`, `RecordPanel` / `CardStackRecordDrawer` / Storage & Map cards, `ImportRecordsControl` / `ExportViewControl`, `SheetsViewState` & saved views, `SheetsBackendAdapter`, `defineCellType`, commands/keymaps, `./testing` harness | [`references/sheets.md`](references/sheets.md) |
+| Pinned registry & Console runtime contract | Tenant descriptors, semantic endpoints, capability discovery, host-owned Zustand store, standalone Data auth boundaries, pinned local consumption workflow | [`references/runtime-contract.md`](references/runtime-contract.md) |
 
 ## Read the pinned contract first
 
